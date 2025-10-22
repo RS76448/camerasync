@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
+import PropTypes from "prop-types";
 
 function PatrolForm({ patrol, onSuccess, onCancel }) {
   const [formData, setFormData] = useState({
@@ -188,5 +189,11 @@ function PatrolForm({ patrol, onSuccess, onCancel }) {
     </div>
   );
 }
+
+PatrolForm.propTypes = {
+  patrol: PropTypes.object,
+  onSuccess: PropTypes.func.isRequired,
+  onCancel: PropTypes.func.isRequired,
+};
 
 export default PatrolForm;
