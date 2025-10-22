@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
 import PatrolForm from "./PatrolForm";
-import { FiEdit2, FiTrash2 } from "react-icons/fi";
+import { FiEdit2, FiTrash2, FiSliders, FiCamera } from "react-icons/fi";
 
 function PatrolList() {
   const [patrols, setPatrols] = useState([]);
@@ -124,13 +124,23 @@ function PatrolList() {
                   </button>
                 </div>
               </div>
-              <div className="bg-black h-48 flex items-center justify-center p-3">
+              <div className="bg-black h-48 flex items-center justify-center p-3 relative group/image">
                 {patrol.floor_image ? (
-                  <img
-                    src={`http://localhost:5000${patrol.floor_image}`}
-                    alt={patrol.name}
-                    className="max-w-full max-h-full object-contain"
-                  />
+                  <>
+                    <img
+                      src={`http://localhost:5000${patrol.floor_image}`}
+                      alt={patrol.name}
+                      className="max-w-full max-h-full object-contain"
+                    />
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/image:opacity-100 transition-opacity duration-200 pointer-events-none">
+                      <div className="bg-white bg-opacity-90 p-3 rounded-lg shadow-lg border-2 border-gray-200">
+                        <FiCamera size={22} className="text-gray-800" />
+                      </div>{" "}
+                      <div className="bg-white bg-opacity-90 p-3 rounded-lg shadow-lg border-2 border-gray-200">
+                        <FiSliders size={22} className="text-gray-800" />
+                      </div>
+                    </div>
+                  </>
                 ) : (
                   <div className="text-gray-600 text-xs">No floor plan</div>
                 )}
