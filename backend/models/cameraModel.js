@@ -67,6 +67,8 @@ export const updateCamera = async (id, cameraData) => {
     password,
     camera_type,
     live_stream,
+    position_x,
+    position_y,
   } = cameraData;
 
   // Build dynamic query based on provided fields
@@ -105,6 +107,14 @@ export const updateCamera = async (id, cameraData) => {
   if (live_stream !== undefined) {
     fields.push("live_stream = ?");
     values.push(live_stream);
+  }
+  if (position_x !== undefined) {
+    fields.push("position_x = ?");
+    values.push(position_x);
+  }
+  if (position_y !== undefined) {
+    fields.push("position_y = ?");
+    values.push(position_y);
   }
 
   fields.push("updated_at = NOW()");

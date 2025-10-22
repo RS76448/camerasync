@@ -16,6 +16,8 @@ CREATE TABLE cameras (
     password VARCHAR(255),
     camera_type ENUM('360', 'normal') NOT NULL DEFAULT 'normal',
     live_stream BOOLEAN DEFAULT FALSE,
+    position_x DECIMAL(5,2) DEFAULT NULL,
+    position_y DECIMAL(5,2) DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (patrol_id) REFERENCES patrols(id) ON DELETE CASCADE

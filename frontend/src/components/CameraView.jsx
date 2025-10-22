@@ -12,6 +12,8 @@ function CameraView() {
   const [showCameraModal, setShowCameraModal] = useState(false);
   const [cameras, setCameras] = useState([]);
   const [camerasLoading, setCamerasLoading] = useState(false);
+  const [draggedCamera, setDraggedCamera] = useState(null);
+  const [cameraPositions, setCameraPositions] = useState({});
   const [cameraForm, setCameraForm] = useState({
     name: "",
     ip: "",
@@ -41,7 +43,20 @@ function CameraView() {
       try {
         setCamerasLoading(true);
         const response = await axios.get(`/api/cameras/patrol/${id}`);
-        setCameras(response.data.data);
+        const camerasData = response.data.data;
+        setCameras(camerasData);
+
+        // Load existing positions
+        const positions = {};
+        camerasData.forEach((camera) => {
+          if (camera.position_x !== null && camera.position_y !== null) {
+            positions[camera.id] = {
+              x: camera.position_x,
+              y: camera.position_y,
+            };
+          }
+        });
+        setCameraPositions(positions);
       } catch (err) {
         console.error("Error fetching cameras:", err);
         setCameras([]);
@@ -70,6 +85,141 @@ function CameraView() {
 
   const handleCopyLink = () => {
     navigator.clipboard.writeText(cameraForm.externalLink);
+  };
+
+  const handleDragStart = (e, camera) => {
+    setDraggedCamera(camera);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/html", e.target.outerHTML);
+  };
+
+  const handleDragOver = (e) => {
+    e.preventDefault();
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    // Check if drop position is within image boundaries
+    const xPercent = (x / rect.width) * 100;
+    const yPercent = (y / rect.height) * 100;
+
+    const isWithinBounds =
+      xPercent >= 0 && xPercent <= 100 && yPercent >= 0 && yPercent <= 100;
+
+    // Set appropriate cursor based on position
+    e.dataTransfer.dropEffect = isWithinBounds ? "move" : "none";
+
+    // Add visual feedback to the drop zone
+    if (isWithinBounds) {
+      e.currentTarget.style.border = "2px dashed #3b82f6";
+    } else {
+      e.currentTarget.style.border = "2px dashed #ef4444";
+    }
+  };
+
+  const handleDrop = async (e) => {
+    e.preventDefault();
+
+    if (!draggedCamera) return;
+
+    const rect = e.currentTarget.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+
+    // Calculate percentage position relative to image
+    let xPercent = (x / rect.width) * 100;
+    let yPercent = (y / rect.height) * 100;
+
+    // Constrain position to image boundaries (0% to 100%)
+    xPercent = Math.max(0, Math.min(100, xPercent));
+    yPercent = Math.max(0, Math.min(100, yPercent));
+
+    // Update camera position
+    const newPositions = {
+      ...cameraPositions,
+      [draggedCamera.id]: { x: xPercent, y: yPercent },
+    };
+    setCameraPositions(newPositions);
+
+    // Save position to database
+    try {
+      await axios.put(`/api/cameras/${draggedCamera.id}`, {
+        position_x: xPercent,
+        position_y: yPercent,
+      });
+      console.log(
+        `Camera ${draggedCamera.name} moved to position (${xPercent.toFixed(
+          1
+        )}%, ${yPercent.toFixed(1)}%)`
+      );
+    } catch (error) {
+      console.error("Error saving camera position:", error);
+      alert(
+        "Error updating camera position: " +
+          (error.response?.data?.error || error.message)
+      );
+    }
+
+    setDraggedCamera(null);
+
+    // Remove border after drop
+    e.currentTarget.style.border = "none";
+  };
+
+  const handleDragEnd = () => {
+    setDraggedCamera(null);
+  };
+
+  const handleRemoveCamera = async (cameraId) => {
+    if (
+      window.confirm(
+        "Are you sure you want to remove this camera from the image?"
+      )
+    ) {
+      try {
+        // Remove position from database
+        await axios.put(`/api/cameras/${cameraId}`, {
+          position_x: null,
+          position_y: null,
+        });
+
+        // Update local state
+        const newPositions = { ...cameraPositions };
+        delete newPositions[cameraId];
+        setCameraPositions(newPositions);
+
+        console.log("Camera removed from image");
+      } catch (error) {
+        console.error("Error removing camera:", error);
+        alert(
+          "Error removing camera: " +
+            (error.response?.data?.error || error.message)
+        );
+      }
+    }
+  };
+
+  const handleContextMenu = (e, cameraId) => {
+    e.preventDefault();
+    if (window.confirm("Remove this camera from the image?")) {
+      handleRemoveCamera(cameraId);
+    }
+  };
+
+  const handleCameraDragStart = (e, camera) => {
+    setDraggedCamera(camera);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("text/html", e.target.outerHTML);
+  };
+
+  const handleCameraDragEnd = () => {
+    setDraggedCamera(null);
+  };
+
+  const handleDragLeave = (e) => {
+    // Remove border when leaving drop zone
+    e.currentTarget.style.border = "none";
   };
 
   const handleApplyCamera = async () => {
@@ -186,7 +336,10 @@ function CameraView() {
                     {cameras.map((camera) => (
                       <div
                         key={camera.id}
-                        className="flex items-center gap-3 p-2 bg-[#3a3a3a] rounded-lg hover:bg-[#4a4a4a] transition-colors cursor-pointer"
+                        draggable
+                        onDragStart={(e) => handleDragStart(e, camera)}
+                        onDragEnd={handleDragEnd}
+                        className="flex items-center gap-3 p-2 bg-[#3a3a3a] rounded-lg hover:bg-[#4a4a4a] transition-colors cursor-move"
                       >
                         <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center">
                           {camera.camera_type === "360" ? (
@@ -226,13 +379,67 @@ function CameraView() {
         {/* Image Display */}
         <div className="flex-1 w-full bg-black flex items-center justify-center p-4">
           {patrol.floor_image ? (
-            <div className="relative w-full h-full">
+            <div
+              className="relative w-full h-full"
+              onDragOver={handleDragOver}
+              onDrop={handleDrop}
+              onDragLeave={handleDragLeave}
+            >
               <img
                 src={`http://localhost:5000${patrol.floor_image}`}
                 alt={`${patrol.name} floor plan`}
-                className="w-full h-full object-contain"
+                className="w-full h-full"
                 draggable={false}
               />
+
+              {/* Positioned Cameras */}
+              {cameras.map((camera) => {
+                const position = cameraPositions[camera.id];
+                if (!position) return null;
+
+                return (
+                  <div
+                    key={`position-${camera.id}`}
+                    className="absolute transform -translate-x-1/2 -translate-y-1/2 group"
+                    style={{
+                      left: `${position.x}%`,
+                      top: `${position.y}%`,
+                    }}
+                  >
+                    <div className="relative">
+                      <div
+                        draggable
+                        onDragStart={(e) => handleCameraDragStart(e, camera)}
+                        onDragEnd={handleCameraDragEnd}
+                        className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center shadow-lg border-2 border-white hover:bg-blue-600 hover:scale-110 transition-all cursor-move"
+                        onContextMenu={(e) => handleContextMenu(e, camera.id)}
+                        title="Drag to move camera position"
+                      >
+                        {camera.camera_type === "360" ? (
+                          <span className="text-white text-xs font-bold">
+                            360
+                          </span>
+                        ) : (
+                          <span className="text-white text-xs">📹</span>
+                        )}
+                      </div>
+
+                      {/* Remove Button */}
+                      <button
+                        onClick={() => handleRemoveCamera(camera.id)}
+                        className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"
+                        title="Remove camera from image"
+                      >
+                        ×
+                      </button>
+                    </div>
+
+                    <div className="absolute top-10 left-1/2 transform -translate-x-1/2 bg-black bg-opacity-75 text-white text-xs px-2 py-1 rounded whitespace-nowrap">
+                      {camera.name}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <div className="text-center text-gray-400">
