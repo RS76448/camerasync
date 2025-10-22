@@ -1,9 +1,11 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import PatrolForm from "./PatrolForm";
 import { FiEdit2, FiTrash2, FiSliders, FiCamera } from "react-icons/fi";
 
 function PatrolList() {
+  const navigate = useNavigate();
   const [patrols, setPatrols] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -61,6 +63,10 @@ function PatrolList() {
   const handleFormCancel = () => {
     setShowForm(false);
     setEditingPatrol(null);
+  };
+
+  const handleCameraClick = (patrolId) => {
+    navigate(`/edit/camera/${patrolId}`);
   };
 
   return (
@@ -132,12 +138,23 @@ function PatrolList() {
                       alt={patrol.name}
                       className="max-w-full max-h-full object-contain"
                     />
-                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/image:opacity-100 transition-opacity duration-200 pointer-events-none">
-                      <div className="bg-white bg-opacity-90 p-3 rounded-lg shadow-lg border-2 border-gray-200">
-                        <FiCamera size={22} className="text-gray-800" />
-                      </div>{" "}
-                      <div className="bg-white bg-opacity-90 p-3 rounded-lg shadow-lg border-2 border-gray-200">
-                        <FiSliders size={22} className="text-gray-800" />
+                    <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover/image:opacity-100 transition-opacity duration-200">
+                      <div className="flex items-center gap-3">
+                        <button
+                          onClick={() => handleCameraClick(patrol.id)}
+                          className="bg-white bg-opacity-90 p-3 rounded-lg shadow-lg border-2 border-gray-200 hover:bg-opacity-100 transition-all duration-200"
+                          title="View Camera"
+                        >
+                          <FiCamera size={22} className="text-gray-800" />
+                        </button>
+                        <div className="flex items-center gap-3">
+                          <button
+                            className="bg-white bg-opacity-90 p-3 rounded-lg shadow-lg border-2 border-gray-200 hover:bg-opacity-100 transition-all duration-200"
+                            title="View Floor Plan"
+                          >
+                            <FiSliders size={22} className="text-gray-800" />
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </>

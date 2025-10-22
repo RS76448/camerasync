@@ -3,6 +3,7 @@ import cors from "cors";
 import dotenv from "dotenv";
 import { testConnection } from "./config/database.js";
 import patrolRoutes from "./routes/patrolRoutes.js";
+import cameraRoutes from "./routes/cameraRoutes.js";
 
 dotenv.config();
 
@@ -39,6 +40,9 @@ app.get("/api/data", (req, res) => {
 
 // Patrol routes
 app.use("/api/patrols", patrolRoutes);
+
+// Camera routes
+app.use("/api/cameras", cameraRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
