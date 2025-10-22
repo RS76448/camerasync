@@ -69,6 +69,10 @@ function PatrolList() {
     navigate(`/edit/camera/${patrolId}`);
   };
 
+  const handlePatrolClick = (patrolId) => {
+    navigate(`/edit/patrol/${patrolId}`);
+  };
+
   return (
     <div className="w-full h-screen bg-[#2a2a2a] px-6 py-6">
       {/* Error Message */}
@@ -149,6 +153,7 @@ function PatrolList() {
                         </button>
                         <div className="flex items-center gap-3">
                           <button
+                            onClick={() => handlePatrolClick(patrol.id)}
                             className="bg-white bg-opacity-90 p-3 rounded-lg shadow-lg border-2 border-gray-200 hover:bg-opacity-100 transition-all duration-200"
                             title="View Floor Plan"
                           >
