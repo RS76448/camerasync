@@ -1,6 +1,8 @@
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
+import { testConnection } from "./config/database.js";
+import patrolRoutes from "./routes/patrolRoutes.js";
 
 dotenv.config();
 
@@ -32,13 +34,17 @@ app.get("/api/data", (req, res) => {
   });
 });
 
+// Patrol routes
+app.use("/api/patrols", patrolRoutes);
+
 // Error handling middleware
 app.use((err, req, res, next) => {
   console.error(err.stack);
   res.status(500).json({ error: "Something went wrong!" });
 });
 
-// Start server
-app.listen(PORT, () => {
+// Start server and test database connection
+app.listen(PORT, async () => {
   console.log(`Server is running on port ${PORT}`);
+  await testConnection();
 });

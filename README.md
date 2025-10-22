@@ -6,19 +6,28 @@ A full-stack application built with React (frontend) and Node.js/Express (backen
 
 ```
 patrol_module/
-├── backend/           # Node.js + Express backend
-│   ├── server.js     # Main server file
-│   └── package.json  # Backend dependencies
-├── frontend/          # React + Vite frontend
-│   ├── src/          # Source files
-│   │   ├── App.jsx   # Main App component
-│   │   ├── main.jsx  # Entry point
-│   │   ├── App.css   # App styles
-│   │   └── index.css # Global styles
-│   ├── index.html    # HTML template
-│   ├── vite.config.js # Vite configuration
-│   └── package.json  # Frontend dependencies
-└── README.md         # This file
+├── backend/                    # Node.js + Express backend
+│   ├── config/
+│   │   └── database.js        # Database connection configuration
+│   ├── models/
+│   │   └── patrolModel.js     # Patrol data model
+│   ├── routes/
+│   │   └── patrolRoutes.js    # Patrol API routes
+│   ├── database/
+│   │   └── schema.sql         # Database schema and sample data
+│   ├── server.js              # Main server file
+│   ├── .env.example           # Environment variables template
+│   └── package.json           # Backend dependencies
+├── frontend/                   # React + Vite frontend
+│   ├── src/                   # Source files
+│   │   ├── App.jsx            # Main App component
+│   │   ├── main.jsx           # Entry point
+│   │   ├── App.css            # App styles
+│   │   └── index.css          # Global styles
+│   ├── index.html             # HTML template
+│   ├── vite.config.js         # Vite configuration
+│   └── package.json           # Frontend dependencies
+└── README.md                  # This file
 ```
 
 ## Tech Stack
@@ -27,6 +36,7 @@ patrol_module/
 
 - **Node.js** - JavaScript runtime
 - **Express** - Web framework
+- **MySQL2** - MySQL database driver
 - **CORS** - Cross-Origin Resource Sharing
 - **dotenv** - Environment variables
 
@@ -34,6 +44,7 @@ patrol_module/
 
 - **React 18** - UI library
 - **Vite** - Build tool and dev server
+- **Tailwind CSS** - Utility-first CSS framework
 - **Axios** - HTTP client
 - **ESLint** - Code linting
 
@@ -43,17 +54,49 @@ patrol_module/
 
 - Node.js (v16 or higher)
 - npm or yarn
+- MySQL Server (v5.7 or higher)
 
 ### Installation
 
-1. **Install Backend Dependencies**
+1. **Setup MySQL Database**
+
+   - Make sure MySQL server is running
+   - Run the database schema:
+
+   ```bash
+   mysql -u root -p < backend/database/schema.sql
+   ```
+
+   This will create the `patrol_module` database and `patrols` table with sample data.
+
+2. **Configure Backend Environment**
+
+   - Create a `.env` file in the `backend` directory:
+
+   ```bash
+   cd backend
+   cp .env.example .env
+   ```
+
+   - Update `.env` with your database credentials:
+
+   ```env
+   PORT=5000
+   NODE_ENV=development
+   DB_HOST=localhost
+   DB_USER=root
+   DB_PASSWORD=your_password
+   DB_NAME=patrol_module
+   ```
+
+3. **Install Backend Dependencies**
 
    ```bash
    cd backend
    npm install
    ```
 
-2. **Install Frontend Dependencies**
+4. **Install Frontend Dependencies**
    ```bash
    cd frontend
    npm install
@@ -99,18 +142,67 @@ You'll need to run both the backend and frontend servers:
 
 ## API Endpoints
 
+### General
+
 - `GET /` - Welcome message
 - `GET /api/health` - Health check endpoint
 - `GET /api/data` - Sample data endpoint
 
-## Environment Variables
+### Patrol Routes (`/api/patrols`)
 
-Create a `.env` file in the `backend` directory:
+- `GET /api/patrols` - Get all patrol records
+- `GET /api/patrols/:id` - Get a specific patrol by ID
+- `POST /api/patrols` - Create a new patrol record
+- `PUT /api/patrols/:id` - Update an existing patrol
+- `DELETE /api/patrols/:id` - Delete a patrol record
 
-```env
-PORT=5000
-NODE_ENV=development
+### Example API Requests
+
+**Create a new patrol:**
+
+```bash
+curl -X POST http://localhost:5000/api/patrols \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Security Check",
+    "location": "Main Building",
+    "status": "active",
+    "notes": "Regular security patrol"
+  }'
 ```
+
+**Get all patrols:**
+
+```bash
+curl http://localhost:5000/api/patrols
+```
+
+**Update a patrol:**
+
+```bash
+curl -X PUT http://localhost:5000/api/patrols/1 \
+  -H "Content-Type: application/json" \
+  -d '{
+    "name": "Updated Patrol",
+    "location": "North Wing",
+    "status": "completed",
+    "notes": "Completed successfully"
+  }'
+```
+
+## Database Schema
+
+The `patrols` table structure:
+
+| Column     | Type      | Description                           |
+| ---------- | --------- | ------------------------------------- |
+| id         | INT       | Primary key (auto-increment)          |
+| name       | VARCHAR   | Patrol name                           |
+| location   | VARCHAR   | Patrol location                       |
+| status     | ENUM      | pending, active, completed, cancelled |
+| notes      | TEXT      | Additional notes                      |
+| created_at | TIMESTAMP | Record creation time                  |
+| updated_at | TIMESTAMP | Last update time                      |
 
 ## Development
 
