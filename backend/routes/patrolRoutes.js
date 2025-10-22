@@ -6,6 +6,7 @@ import {
   updatePatrol,
   deletePatrol,
 } from "../models/patrolModel.js";
+import upload from "../middleware/upload.js";
 
 const router = express.Router();
 
@@ -48,10 +49,10 @@ router.get("/:id", async (req, res) => {
   }
 });
 
-// POST create new patrol
-router.post("/", async (req, res) => {
+// POST create new patrol with image upload
+router.post("/", upload.single("floor_image"), async (req, res) => {
   try {
-    const { name, location, status, notes } = req.body;
+    const { name, location } = req.body;
 
     // Basic validation
     if (!name || !location) {
@@ -61,7 +62,22 @@ router.post("/", async (req, res) => {
       });
     }
 
-    const insertId = await createPatrol(req.body);
+    // Validate that floor image is provided
+    if (!req.file) {
+      return res.status(400).json({
+        success: false,
+        error: "Floor image is required",
+      });
+    }
+
+    // Add image path
+    const patrolData = {
+      name,
+      location,
+      floor_image: `/uploads/${req.file.filename}`,
+    };
+
+    const insertId = await createPatrol(patrolData);
     res.status(201).json({
       success: true,
       message: "Patrol created successfully",
@@ -75,10 +91,17 @@ router.post("/", async (req, res) => {
   }
 });
 
-// PUT update patrol
-router.put("/:id", async (req, res) => {
+// PUT update patrol with optional image upload
+router.put("/:id", upload.single("floor_image"), async (req, res) => {
   try {
-    const affectedRows = await updatePatrol(req.params.id, req.body);
+    const patrolData = { ...req.body };
+
+    // Add image path if new file was uploaded
+    if (req.file) {
+      patrolData.floor_image = `/uploads/${req.file.filename}`;
+    }
+
+    const affectedRows = await updatePatrol(req.params.id, patrolData);
     if (affectedRows === 0) {
       return res.status(404).json({
         success: false,

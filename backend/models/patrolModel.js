@@ -15,24 +15,42 @@ export const getPatrolById = async (id) => {
 
 // Create new patrol record
 export const createPatrol = async (patrolData) => {
-  const { name, location, status, notes } = patrolData;
+  const { name, location, floor_image } = patrolData;
   const query = `
-    INSERT INTO patrols (name, location, status, notes, created_at) 
-    VALUES (?, ?, ?, ?, NOW())
+    INSERT INTO patrols (name, location, floor_image, created_at) 
+    VALUES (?, ?, ?, NOW())
   `;
-  const result = await executeQuery(query, [name, location, status, notes]);
+  const result = await executeQuery(query, [name, location, floor_image]);
   return result.insertId;
 };
 
 // Update patrol record
 export const updatePatrol = async (id, patrolData) => {
-  const { name, location, status, notes } = patrolData;
-  const query = `
-    UPDATE patrols 
-    SET name = ?, location = ?, status = ?, notes = ?, updated_at = NOW()
-    WHERE id = ?
-  `;
-  const result = await executeQuery(query, [name, location, status, notes, id]);
+  const { name, location, floor_image } = patrolData;
+
+  // Build dynamic query based on provided fields
+  let query = "UPDATE patrols SET ";
+  const fields = [];
+  const values = [];
+
+  if (name !== undefined) {
+    fields.push("name = ?");
+    values.push(name);
+  }
+  if (location !== undefined) {
+    fields.push("location = ?");
+    values.push(location);
+  }
+  if (floor_image !== undefined) {
+    fields.push("floor_image = ?");
+    values.push(floor_image);
+  }
+
+  fields.push("updated_at = NOW()");
+  query += fields.join(", ") + " WHERE id = ?";
+  values.push(id);
+
+  const result = await executeQuery(query, values);
   return result.affectedRows;
 };
 

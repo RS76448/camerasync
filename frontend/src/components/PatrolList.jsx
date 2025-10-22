@@ -1,10 +1,15 @@
 import { useState, useEffect } from "react";
 import axios from "axios";
+import PatrolForm from "./PatrolForm";
+import { FiEdit2, FiTrash2 } from "react-icons/fi";
 
 function PatrolList() {
   const [patrols, setPatrols] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [editingPatrol, setEditingPatrol] = useState(null);
+  const [deleteConfirm, setDeleteConfirm] = useState(null);
 
   const fetchPatrols = async () => {
     setLoading(true);
@@ -23,105 +28,153 @@ function PatrolList() {
     fetchPatrols();
   }, []);
 
-  const getStatusStyles = (status) => {
-    const styles = {
-      pending: "bg-orange-500",
-      active: "bg-green-500",
-      completed: "bg-blue-500",
-      cancelled: "bg-red-500",
-    };
-    return styles[status] || "bg-gray-500";
+  const handleCreateClick = () => {
+    setEditingPatrol(null);
+    setShowForm(true);
+  };
+
+  const handleEditClick = (patrol) => {
+    setEditingPatrol(patrol);
+    setShowForm(true);
+  };
+
+  const handleDeleteClick = (patrol) => {
+    setDeleteConfirm(patrol);
+  };
+
+  const handleDeleteConfirm = async () => {
+    try {
+      await axios.delete(`/api/patrols/${deleteConfirm.id}`);
+      setDeleteConfirm(null);
+      fetchPatrols();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleFormSuccess = () => {
+    setShowForm(false);
+    setEditingPatrol(null);
+    fetchPatrols();
+  };
+
+  const handleFormCancel = () => {
+    setShowForm(false);
+    setEditingPatrol(null);
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-4">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-center mb-8 gap-4">
-        <h2 className="text-3xl font-bold text-gray-800">Patrol Records</h2>
-        <button
-          onClick={fetchPatrols}
-          disabled={loading}
-          className="min-w-[120px] bg-purple-600 text-white font-semibold py-3 px-6 rounded-lg hover:bg-purple-700 hover:shadow-lg hover:-translate-y-0.5 transform transition-all duration-200 disabled:opacity-60 disabled:cursor-not-allowed disabled:hover:translate-y-0"
-        >
-          {loading ? "Loading..." : "Refresh"}
-        </button>
-      </div>
-
+    <div className="w-full h-screen bg-[#2a2a2a] px-6 py-6">
       {/* Error Message */}
       {error && (
-        <div className="bg-red-50 border-l-4 border-red-500 p-6 rounded-lg mb-8 shadow-sm">
-          <p className="text-red-700 font-semibold mb-2">Error: {error}</p>
-          <p className="text-red-600 text-sm opacity-80">
-            Make sure the backend server is running and database is connected.
-          </p>
+        <div className="bg-red-900 border-l-4 border-red-500 p-4 rounded mb-6">
+          <p className="text-red-200 font-semibold">{error}</p>
         </div>
       )}
 
       {/* Loading State */}
       {loading && (
-        <div className="text-center py-12 text-gray-600 text-lg">
+        <div className="text-center py-12 text-gray-400 text-lg">
           Loading patrols...
         </div>
       )}
 
-      {/* Empty State */}
-      {!loading && !error && patrols.length === 0 && (
-        <div className="text-center py-12 text-gray-500 text-lg">
-          <p>No patrol records found.</p>
-        </div>
-      )}
-
       {/* Patrol Grid */}
-      {!loading && !error && patrols.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {patrols.map((patrol) => (
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6 gap-4">
+        {/* New Factory Card */}
+        <div
+          onClick={handleCreateClick}
+          className="bg-[#3a3a3a] rounded-lg overflow-hidden cursor-pointer hover:bg-[#444] transition-colors duration-200 group"
+        >
+          <div className="bg-[#4a4a4a] px-3 py-2">
+            <h3 className="text-white text-sm font-medium">New Factory</h3>
+          </div>
+          <div className="bg-black h-48 flex items-center justify-center">
+            <div className="w-16 h-16 rounded-full border-4 border-white flex items-center justify-center group-hover:scale-110 transition-transform duration-200">
+              <span className="text-white text-4xl font-light">+</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Existing Patrol Cards */}
+        {!loading &&
+          patrols.map((patrol) => (
             <div
               key={patrol.id}
-              className="bg-white rounded-xl shadow-md hover:shadow-xl hover:-translate-y-1 transform transition-all duration-200 overflow-hidden"
+              className="bg-[#3a3a3a] rounded-lg overflow-hidden hover:bg-[#444] transition-colors duration-200 group relative"
             >
-              {/* Card Header */}
-              <div className="bg-gradient-to-r from-purple-600 to-purple-800 px-6 py-4 flex justify-between items-center">
-                <h3 className="text-white text-xl font-semibold truncate">
+              <div className="bg-[#4a4a4a] px-3 py-2 flex justify-between items-center">
+                <h3 className="text-white text-sm font-medium truncate pr-2">
                   {patrol.name}
                 </h3>
-                <span
-                  className={`${getStatusStyles(
-                    patrol.status
-                  )} text-white text-sm font-semibold px-3 py-1 rounded-full capitalize`}
-                >
-                  {patrol.status}
-                </span>
+                <div className="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex-shrink-0">
+                  <button
+                    onClick={() => handleEditClick(patrol)}
+                    className="text-blue-400 hover:text-blue-300 transition-colors"
+                    title="Edit"
+                  >
+                    <FiEdit2 size={16} />
+                  </button>
+                  <button
+                    onClick={() => handleDeleteClick(patrol)}
+                    className="text-red-400 hover:text-red-300 transition-colors"
+                    title="Delete"
+                  >
+                    <FiTrash2 size={16} />
+                  </button>
+                </div>
               </div>
-
-              {/* Card Body */}
-              <div className="p-6 space-y-4">
-                <div className="flex gap-2">
-                  <span className="font-semibold text-gray-700 min-w-[80px]">
-                    Location:
-                  </span>
-                  <span className="text-gray-800">{patrol.location}</span>
-                </div>
-
-                {patrol.notes && (
-                  <div className="flex gap-2">
-                    <span className="font-semibold text-gray-700 min-w-[80px]">
-                      Notes:
-                    </span>
-                    <span className="text-gray-800 flex-1">{patrol.notes}</span>
-                  </div>
+              <div className="bg-black h-48 flex items-center justify-center p-3">
+                {patrol.floor_image ? (
+                  <img
+                    src={`http://localhost:5000${patrol.floor_image}`}
+                    alt={patrol.name}
+                    className="max-w-full max-h-full object-contain"
+                  />
+                ) : (
+                  <div className="text-gray-600 text-xs">No floor plan</div>
                 )}
-
-                <div className="flex gap-2">
-                  <span className="font-semibold text-gray-700 min-w-[80px]">
-                    Created:
-                  </span>
-                  <span className="text-gray-600 text-sm">
-                    {new Date(patrol.created_at).toLocaleString()}
-                  </span>
-                </div>
               </div>
             </div>
           ))}
+      </div>
+
+      {/* Create/Edit Form Modal */}
+      {showForm && (
+        <PatrolForm
+          patrol={editingPatrol}
+          onSuccess={handleFormSuccess}
+          onCancel={handleFormCancel}
+        />
+      )}
+
+      {/* Delete Confirmation Modal */}
+      {deleteConfirm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-md w-full p-6">
+            <h3 className="text-xl font-bold text-gray-800 mb-4">
+              Confirm Delete
+            </h3>
+            <p className="text-gray-600 mb-6">
+              Are you sure you want to delete patrol &quot;
+              <span className="font-semibold">{deleteConfirm.name}</span>&quot;?
+              This action cannot be undone.
+            </p>
+            <div className="flex gap-3">
+              <button
+                onClick={handleDeleteConfirm}
+                className="flex-1 bg-red-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-red-600 transition-colors duration-200"
+              >
+                Delete
+              </button>
+              <button
+                onClick={() => setDeleteConfirm(null)}
+                className="flex-1 bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded-lg hover:bg-gray-300 transition-colors duration-200"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
