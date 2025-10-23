@@ -15,6 +15,7 @@ function CameraView() {
   const [draggedCamera, setDraggedCamera] = useState(null);
   const [cameraPositions, setCameraPositions] = useState({});
   const [cameraForm, setCameraForm] = useState({
+    deviceType: "camera",
     name: "",
     ip: "",
     port: "80",
@@ -272,6 +273,69 @@ function CameraView() {
     }
   };
 
+  const handleApplyVideo = async () => {
+    try {
+      // Get the video file from the form
+      const videoFile = document.getElementById("video-file")?.files[0];
+
+      if (!videoFile) {
+        alert("Please select a video file");
+        return;
+      }
+
+      // Create FormData for file upload
+      const formData = new FormData();
+      formData.append("video", videoFile);
+      formData.append("patrol_id", id);
+      formData.append("name", cameraForm.name || "Video Camera");
+      formData.append("ip", cameraForm.ip || "");
+      formData.append("port", cameraForm.port || "");
+      formData.append("account", cameraForm.account || "");
+      formData.append("password", cameraForm.password || "");
+      formData.append("camera_type", cameraForm.cameraType || "video");
+      formData.append("live_stream", cameraForm.liveStream || false);
+
+      // Upload video and create camera
+      const response = await axios.post("/api/videos/upload", formData, {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      });
+
+      if (response.data.success) {
+        console.log("Video uploaded successfully:", response.data);
+        alert("Video uploaded and camera created successfully!");
+
+        // Close modal and refresh cameras list
+        setShowCameraModal(false);
+
+        // Reset form
+        setCameraForm({
+          name: "",
+          ip: "",
+          port: "",
+          externalLink: "",
+          account: "",
+          password: "",
+          cameraType: "video",
+          liveStream: false,
+        });
+
+        // Refresh cameras list
+        const camerasResponse = await axios.get(`/api/cameras/patrol/${id}`);
+        setCameras(camerasResponse.data.data);
+      } else {
+        throw new Error(response.data.error || "Failed to upload video");
+      }
+    } catch (error) {
+      console.error("Error uploading video:", error);
+      alert(
+        "Error uploading video: " +
+          (error.response?.data?.error || error.message)
+      );
+    }
+  };
+
   if (loading) {
     return (
       <div className="w-full h-screen bg-[#2a2a2a] flex items-center justify-center">
@@ -463,170 +527,248 @@ function CameraView() {
                 Create a new camera
               </h2>
             </div>
-
-            {/* Form */}
-            <form className="p-6 space-y-4">
-              {/* Camera Name */}
-              <div>
+            <div className="px-6 pt-4 pb-2 flex gap-6 items-center">
+              <span className="text-white text-sm font-semibold">Type:</span>
+              <label className="flex items-center gap-1">
                 <input
-                  type="text"
-                  name="name"
-                  value={cameraForm.name}
+                  type="radio"
+                  name="deviceType"
+                  value="camera"
+                  checked={cameraForm.deviceType === "camera"}
                   onChange={handleCameraFormChange}
-                  placeholder="Camera name"
-                  className="w-full px-3 py-2 bg-transparent border-b border-gray-500 text-white placeholder-gray-400 focus:border-white focus:outline-none"
+                  className="accent-blue-500"
                 />
-              </div>
-
-              {/* IP and Port */}
-              <div className="flex gap-4">
-                <div className="flex-1">
+                <span className="text-white text-sm">Camera</span>
+              </label>
+              <label className="flex items-center gap-1">
+                <input
+                  type="radio"
+                  name="deviceType"
+                  value="video"
+                  checked={cameraForm.deviceType === "video"}
+                  onChange={handleCameraFormChange}
+                  className="accent-blue-500"
+                />
+                <span className="text-white text-sm">Video</span>
+              </label>
+            </div>
+            {cameraForm.deviceType === "camera" ? (
+              <form className="p-6 space-y-4">
+                {/* Camera Name */}
+                <div>
                   <input
                     type="text"
-                    name="ip"
-                    value={cameraForm.ip}
+                    name="name"
+                    value={cameraForm.name}
                     onChange={handleCameraFormChange}
-                    placeholder="IP"
+                    placeholder="Camera name"
                     className="w-full px-3 py-2 bg-transparent border-b border-gray-500 text-white placeholder-gray-400 focus:border-white focus:outline-none"
                   />
                 </div>
+
+                {/* IP and Port */}
+                <div className="flex gap-4">
+                  <div className="flex-1">
+                    <input
+                      type="text"
+                      name="ip"
+                      value={cameraForm.ip}
+                      onChange={handleCameraFormChange}
+                      placeholder="IP"
+                      className="w-full px-3 py-2 bg-transparent border-b border-gray-500 text-white placeholder-gray-400 focus:border-white focus:outline-none"
+                    />
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-white text-sm">Port :</span>
+                    <input
+                      type="text"
+                      name="port"
+                      value={cameraForm.port}
+                      onChange={handleCameraFormChange}
+                      className="w-20 px-3 py-2 bg-transparent border-b border-gray-500 text-white placeholder-gray-400 focus:border-white focus:outline-none"
+                    />
+                  </div>
+                </div>
+
+                {/* External Link */}
                 <div className="flex items-center gap-2">
-                  <span className="text-white text-sm">Port :</span>
                   <input
                     type="text"
-                    name="port"
-                    value={cameraForm.port}
+                    name="externalLink"
+                    value={cameraForm.externalLink}
                     onChange={handleCameraFormChange}
-                    className="w-20 px-3 py-2 bg-transparent border-b border-gray-500 text-white placeholder-gray-400 focus:border-white focus:outline-none"
+                    placeholder="External link"
+                    className="flex-1 px-3 py-2 bg-transparent border-b border-gray-500 text-white placeholder-gray-400 focus:border-white focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCopyLink}
+                    className="text-gray-400 hover:text-white transition-colors p-1"
+                  >
+                    <FiCopy size={16} />
+                  </button>
+                </div>
+
+                {/* Account */}
+                <div>
+                  <input
+                    type="text"
+                    name="account"
+                    value={cameraForm.account}
+                    onChange={handleCameraFormChange}
+                    placeholder="Account"
+                    className="w-full px-3 py-2 bg-transparent border-b border-gray-500 text-white placeholder-gray-400 focus:border-white focus:outline-none"
                   />
                 </div>
-              </div>
 
-              {/* External Link */}
-              <div className="flex items-center gap-2">
-                <input
-                  type="text"
-                  name="externalLink"
-                  value={cameraForm.externalLink}
-                  onChange={handleCameraFormChange}
-                  placeholder="External link"
-                  className="flex-1 px-3 py-2 bg-transparent border-b border-gray-500 text-white placeholder-gray-400 focus:border-white focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={handleCopyLink}
-                  className="text-gray-400 hover:text-white transition-colors p-1"
-                >
-                  <FiCopy size={16} />
-                </button>
-              </div>
-
-              {/* Account */}
-              <div>
-                <input
-                  type="text"
-                  name="account"
-                  value={cameraForm.account}
-                  onChange={handleCameraFormChange}
-                  placeholder="Account"
-                  className="w-full px-3 py-2 bg-transparent border-b border-gray-500 text-white placeholder-gray-400 focus:border-white focus:outline-none"
-                />
-              </div>
-
-              {/* Password */}
-              <div className="flex items-center gap-2">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  name="password"
-                  value={cameraForm.password}
-                  onChange={handleCameraFormChange}
-                  placeholder="Password"
-                  className="flex-1 px-3 py-2 bg-transparent border-b border-gray-500 text-white placeholder-gray-400 focus:border-white focus:outline-none"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className="text-gray-400 hover:text-white transition-colors p-1"
-                >
-                  {showPassword ? <FiEyeOff size={16} /> : <FiEye size={16} />}
-                </button>
-              </div>
-
-              {/* Camera Type */}
-              <div className="space-y-3">
-                <div className="flex items-center gap-3">
+                {/* Password */}
+                <div className="flex items-center gap-2">
                   <input
-                    type="radio"
-                    id="360-camera"
-                    name="cameraType"
-                    value="360"
-                    checked={cameraForm.cameraType === "360"}
+                    type={showPassword ? "text" : "password"}
+                    name="password"
+                    value={cameraForm.password}
                     onChange={handleCameraFormChange}
-                    className="w-4 h-4 text-green-500 bg-transparent border-gray-500 focus:ring-green-500"
+                    placeholder="Password"
+                    className="flex-1 px-3 py-2 bg-transparent border-b border-gray-500 text-white placeholder-gray-400 focus:border-white focus:outline-none"
                   />
-                  <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 bg-green-500 rounded flex items-center justify-center">
-                      <span className="text-white text-xs font-bold">360</span>
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="text-gray-400 hover:text-white transition-colors p-1"
+                  >
+                    {showPassword ? (
+                      <FiEyeOff size={16} />
+                    ) : (
+                      <FiEye size={16} />
+                    )}
+                  </button>
+                </div>
+
+                {/* Camera Type */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="radio"
+                      id="360-camera"
+                      name="cameraType"
+                      value="360"
+                      checked={cameraForm.cameraType === "360"}
+                      onChange={handleCameraFormChange}
+                      className="w-4 h-4 text-green-500 bg-transparent border-gray-500 focus:ring-green-500"
+                    />
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 bg-green-500 rounded flex items-center justify-center">
+                        <span className="text-white text-xs font-bold">
+                          360
+                        </span>
+                      </div>
+                      <label htmlFor="360-camera" className="text-white">
+                        360 Camera
+                      </label>
                     </div>
-                    <label htmlFor="360-camera" className="text-white">
-                      360 Camera
-                    </label>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="radio"
+                      id="normal-camera"
+                      name="cameraType"
+                      value="normal"
+                      checked={cameraForm.cameraType === "normal"}
+                      onChange={handleCameraFormChange}
+                      className="w-4 h-4 text-blue-500 bg-transparent border-gray-500 focus:ring-blue-500"
+                    />
+                    <div className="flex items-center gap-2">
+                      <div className="w-6 h-6 bg-blue-500 rounded flex items-center justify-center">
+                        <span className="text-white text-xs">📹</span>
+                      </div>
+                      <label htmlFor="normal-camera" className="text-white">
+                        Normal Camera
+                      </label>
+                    </div>
                   </div>
                 </div>
+
+                {/* Live Stream Checkbox */}
                 <div className="flex items-center gap-3">
                   <input
-                    type="radio"
-                    id="normal-camera"
-                    name="cameraType"
-                    value="normal"
-                    checked={cameraForm.cameraType === "normal"}
+                    type="checkbox"
+                    id="live-stream"
+                    name="liveStream"
+                    checked={cameraForm.liveStream}
                     onChange={handleCameraFormChange}
-                    className="w-4 h-4 text-blue-500 bg-transparent border-gray-500 focus:ring-blue-500"
+                    className="w-4 h-4 text-green-500 bg-transparent border-gray-500 rounded focus:ring-green-500"
                   />
-                  <div className="flex items-center gap-2">
-                    <div className="w-6 h-6 bg-blue-500 rounded flex items-center justify-center">
-                      <span className="text-white text-xs">📹</span>
-                    </div>
-                    <label htmlFor="normal-camera" className="text-white">
-                      Normal Camera
-                    </label>
-                  </div>
+                  <label htmlFor="live-stream" className="text-white">
+                    Live Stream
+                  </label>
                 </div>
-              </div>
 
-              {/* Live Stream Checkbox */}
-              <div className="flex items-center gap-3">
-                <input
-                  type="checkbox"
-                  id="live-stream"
-                  name="liveStream"
-                  checked={cameraForm.liveStream}
-                  onChange={handleCameraFormChange}
-                  className="w-4 h-4 text-green-500 bg-transparent border-gray-500 rounded focus:ring-green-500"
-                />
-                <label htmlFor="live-stream" className="text-white">
-                  Live Stream
-                </label>
-              </div>
+                {/* Buttons */}
+                <div className="flex gap-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowCameraModal(false)}
+                    className="flex-1 border border-white text-white font-semibold py-3 px-6 rounded-lg hover:bg-white hover:text-black transition-colors duration-200"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleApplyCamera}
+                    className="flex-1 border border-green-500 text-green-500 font-semibold py-3 px-6 rounded-lg hover:bg-green-500 hover:text-white transition-colors duration-200"
+                  >
+                    Apply
+                  </button>
+                </div>
+              </form>
+            ) : (
+              <form className="p-6 space-y-4">
+                <div>
+                  <input
+                    type="text"
+                    name="name"
+                    placeholder="Video name"
+                    value={cameraForm.name}
+                    onChange={handleCameraFormChange}
+                    className="w-full px-3 py-2 bg-transparent border-b border-gray-500 text-white placeholder-gray-400 focus:border-white focus:outline-none"
+                  />
+                </div>
+                <div>
+                  <label
+                    className="block text-white text-sm mb-2"
+                    htmlFor="video-file"
+                  >
+                    Upload Video
+                  </label>
+                  <input
+                    type="file"
+                    id="video-file"
+                    name="videoFile"
+                    accept="video/*"
+                    className="w-full px-3 py-2 bg-transparent border-b border-gray-500 text-white placeholder-gray-400 focus:border-white focus:outline-none file:text-white file:bg-gray-700 file:border-none file:px-4 file:py-2"
+                    onChange={handleCameraFormChange}
+                  />
+                </div>
 
-              {/* Buttons */}
-              <div className="flex gap-3 pt-4">
-                <button
-                  type="button"
-                  onClick={() => setShowCameraModal(false)}
-                  className="flex-1 border border-white text-white font-semibold py-3 px-6 rounded-lg hover:bg-white hover:text-black transition-colors duration-200"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  onClick={handleApplyCamera}
-                  className="flex-1 border border-green-500 text-green-500 font-semibold py-3 px-6 rounded-lg hover:bg-green-500 hover:text-white transition-colors duration-200"
-                >
-                  Apply
-                </button>
-              </div>
-            </form>
+                {/* Buttons */}
+                <div className="flex gap-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowCameraModal(false)}
+                    className="flex-1 border border-white text-white font-semibold py-3 px-6 rounded-lg hover:bg-white hover:text-black transition-colors duration-200"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleApplyVideo}
+                    className="flex-1 border border-green-500 text-green-500 font-semibold py-3 px-6 rounded-lg hover:bg-green-500 hover:text-white transition-colors duration-200"
+                  >
+                    Apply
+                  </button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}

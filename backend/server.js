@@ -5,6 +5,7 @@ import { testConnection } from "./config/database.js";
 import patrolRoutes from "./routes/patrolRoutes.js";
 import cameraRoutes from "./routes/cameraRoutes.js";
 import patrolLineRoutes from "./routes/patrolLineRoutes.js";
+import videoRoutes from "./routes/videoRoutes.js";
 
 dotenv.config();
 
@@ -47,6 +48,9 @@ app.use("/api/cameras", cameraRoutes);
 
 // Patrol lines routes
 app.use("/api/patrol-lines", patrolLineRoutes);
+
+// Video routes
+app.use("/api/videos", videoRoutes);
 
 // Error handling middleware
 app.use((err, req, res, next) => {
