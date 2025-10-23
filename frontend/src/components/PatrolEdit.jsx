@@ -81,11 +81,23 @@ function PatrolEdit() {
           fromPosition: cameraPositions[prev[0]],
           toPosition: cameraPositions[cameraId],
         };
-        console.log("Creating new line:", newLine);
-        console.log("From camera position:", cameraPositions[prev[0]]);
-        console.log("To camera position:", cameraPositions[cameraId]);
-        setLines((prevLines) => [...prevLines, newLine]);
-        return [cameraId];
+
+        // Check if this exact line already exists to prevent duplicates
+        setLines((prevLines) => {
+          const lineExists = prevLines.some(
+            (line) => line.from === newLine.from && line.to === newLine.to
+          );
+
+          if (lineExists) {
+            // console.log("Exact line already exists, not adding duplicate");
+            return prevLines;
+          }
+
+          return [...prevLines, newLine];
+        });
+
+        // Clear selection after line creation
+        return [];
       } else {
         // If multiple cameras selected, reset and select this one
         return [cameraId];
@@ -93,34 +105,59 @@ function PatrolEdit() {
     });
   };
 
+  //   useEffect(() => {
+  //     console.log("Lines data updated:", lines);
+  //   }, [lines]);
+
+  // Clean up duplicate lines on component mount
+  useEffect(() => {
+    if (lines.length > 0) {
+      const uniqueLines = removeDuplicateLines(lines);
+      if (uniqueLines.length !== lines.length) {
+        console.log(
+          `Removed ${lines.length - uniqueLines.length} duplicate lines`
+        );
+        setLines(uniqueLines);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Run only once on mount
+
   const clearSelection = () => {
     setSelectedCameras([]);
   };
 
-  const clearLines = () => {
-    setLines([]);
+  const removeLine = (lineId) => {
+    setLines((prevLines) => prevLines.filter((line) => line.id !== lineId));
+    console.log(`Removed line: ${lineId}`);
   };
 
-  // Log lines data whenever it changes
-  useEffect(() => {
-    console.log("Lines data updated:", lines);
-    console.log("Number of lines:", lines.length);
-    lines.forEach((line, index) => {
-      console.log(`Line ${index + 1}:`, {
-        id: line.id,
-        from: line.from,
-        to: line.to,
-        fromPosition: line.fromPosition,
-        toPosition: line.toPosition,
-      });
-    });
-  }, [lines]);
+  const handleSave = () => {
+    console.log("Saving lines data:", lines);
+    console.log("Lines to save:", JSON.stringify(lines, null, 2));
 
-  // Log camera positions and selected cameras
-  useEffect(() => {
-    console.log("Camera positions:", cameraPositions);
-    console.log("Selected cameras:", selectedCameras);
-  }, [cameraPositions, selectedCameras]);
+    // Here you can add API call to save lines to backend
+    // For now, just log the data
+    alert(`Saved ${lines.length} line(s) successfully!`);
+  };
+
+  // Function to remove duplicate lines (exact duplicates only)
+  const removeDuplicateLines = (linesArray) => {
+    const uniqueLines = [];
+    const seen = new Set();
+
+    linesArray.forEach((line) => {
+      // Create a unique key for the exact line direction
+      const key = `${line.from}-${line.to}`;
+
+      if (!seen.has(key)) {
+        seen.add(key);
+        uniqueLines.push(line);
+      }
+    });
+
+    return uniqueLines;
+  };
 
   if (loading) {
     return (
@@ -167,25 +204,12 @@ function PatrolEdit() {
         </div>
 
         <div className="flex items-center gap-4">
-          <div className="text-white text-sm">
-            {cameras.length} Camera{cameras.length !== 1 ? "s" : ""} •{" "}
-            {Object.keys(cameraPositions).length} Positioned • {lines.length}{" "}
-            Lines
-          </div>
           <div className="flex gap-2">
             <button
-              onClick={clearSelection}
-              className="bg-gray-600 text-white px-3 py-1 rounded text-sm hover:bg-gray-700 transition-colors"
-              disabled={selectedCameras.length === 0}
+              onClick={handleSave}
+              className="bg-green-600 text-white px-4 py-2 rounded text-sm hover:bg-green-700 transition-colors font-semibold"
             >
-              Clear Selection
-            </button>
-            <button
-              onClick={clearLines}
-              className="bg-red-600 text-white px-3 py-1 rounded text-sm hover:bg-red-700 transition-colors"
-              disabled={lines.length === 0}
-            >
-              Clear Lines
+              Save
             </button>
           </div>
         </div>
@@ -198,7 +222,7 @@ function PatrolEdit() {
             <img
               src={`http://localhost:5000${patrol.floor_image}`}
               alt={`${patrol.name} floor plan`}
-              className="w-full h-full object-contain"
+              className="w-full h-full "
               draggable={false}
             />
 
@@ -252,18 +276,51 @@ function PatrolEdit() {
                   const fromPos = line.fromPosition;
                   const toPos = line.toPosition;
 
+                  // Calculate midpoint for the remove button
+                  const midX =
+                    (parseFloat(fromPos.x) + parseFloat(toPos.x)) / 2;
+                  const midY =
+                    (parseFloat(fromPos.y) + parseFloat(toPos.y)) / 2;
+
                   return (
-                    <line
-                      key={line.id}
-                      x1={`${fromPos.x}%`}
-                      y1={`${fromPos.y}%`}
-                      x2={`${toPos.x}%`}
-                      y2={`${toPos.y}%`}
-                      stroke="#3b82f6"
-                      strokeWidth="2"
-                      strokeDasharray="5,5"
-                      className="animate-pulse"
-                    />
+                    <g key={line.id} className="line-group">
+                      <line
+                        x1={`${fromPos.x}%`}
+                        y1={`${fromPos.y}%`}
+                        x2={`${toPos.x}%`}
+                        y2={`${toPos.y}%`}
+                        stroke="#3b82f6"
+                        strokeWidth="2"
+                        strokeDasharray="5,5"
+                        className="animate-pulse pointer-events-none"
+                      />
+
+                      {/* Remove button at midpoint */}
+                      <g className="line-remove-button opacity-30 hover:opacity-100 transition-opacity duration-200 pointer-events-auto">
+                        <circle
+                          cx={`${midX}%`}
+                          cy={`${midY}%`}
+                          r="12"
+                          fill="#ef4444"
+                          stroke="#ffffff"
+                          strokeWidth="2"
+                          className="cursor-pointer hover:fill-red-600 transition-colors"
+                          onClick={() => removeLine(line.id)}
+                        />
+                        <text
+                          x={`${midX}%`}
+                          y={`${midY}%`}
+                          textAnchor="middle"
+                          dominantBaseline="middle"
+                          fill="white"
+                          fontSize="12"
+                          fontWeight="bold"
+                          className="pointer-events-none"
+                        >
+                          ×
+                        </text>
+                      </g>
+                    </g>
                   );
                 })}
               </svg>
