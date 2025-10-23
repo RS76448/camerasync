@@ -12,6 +12,8 @@ function PatrolEdit() {
   const [cameras, setCameras] = useState([]);
   const [camerasLoading, setCamerasLoading] = useState(false);
   const [cameraPositions, setCameraPositions] = useState({});
+  const [selectedCameras, setSelectedCameras] = useState([]);
+  const [lines, setLines] = useState([]);
 
   useEffect(() => {
     const fetchPatrol = async () => {
@@ -62,6 +64,64 @@ function PatrolEdit() {
     navigate(-1);
   };
 
+  const handleCameraClick = (cameraId) => {
+    setSelectedCameras((prev) => {
+      if (prev.includes(cameraId)) {
+        // If camera is already selected, deselect it
+        return prev.filter((id) => id !== cameraId);
+      } else if (prev.length === 0) {
+        // If no cameras selected, select this one
+        return [cameraId];
+      } else if (prev.length === 1) {
+        // If one camera selected, select this one and draw line
+        const newLine = {
+          id: `${prev[0]}-${cameraId}`,
+          from: prev[0],
+          to: cameraId,
+          fromPosition: cameraPositions[prev[0]],
+          toPosition: cameraPositions[cameraId],
+        };
+        console.log("Creating new line:", newLine);
+        console.log("From camera position:", cameraPositions[prev[0]]);
+        console.log("To camera position:", cameraPositions[cameraId]);
+        setLines((prevLines) => [...prevLines, newLine]);
+        return [cameraId];
+      } else {
+        // If multiple cameras selected, reset and select this one
+        return [cameraId];
+      }
+    });
+  };
+
+  const clearSelection = () => {
+    setSelectedCameras([]);
+  };
+
+  const clearLines = () => {
+    setLines([]);
+  };
+
+  // Log lines data whenever it changes
+  useEffect(() => {
+    console.log("Lines data updated:", lines);
+    console.log("Number of lines:", lines.length);
+    lines.forEach((line, index) => {
+      console.log(`Line ${index + 1}:`, {
+        id: line.id,
+        from: line.from,
+        to: line.to,
+        fromPosition: line.fromPosition,
+        toPosition: line.toPosition,
+      });
+    });
+  }, [lines]);
+
+  // Log camera positions and selected cameras
+  useEffect(() => {
+    console.log("Camera positions:", cameraPositions);
+    console.log("Selected cameras:", selectedCameras);
+  }, [cameraPositions, selectedCameras]);
+
   if (loading) {
     return (
       <div className="w-full h-screen bg-[#2a2a2a] flex items-center justify-center">
@@ -106,16 +166,35 @@ function PatrolEdit() {
           </div>
         </div>
 
-        <div className="text-white text-sm">
-          {cameras.length} Camera{cameras.length !== 1 ? "s" : ""} •{" "}
-          {Object.keys(cameraPositions).length} Positioned
+        <div className="flex items-center gap-4">
+          <div className="text-white text-sm">
+            {cameras.length} Camera{cameras.length !== 1 ? "s" : ""} •{" "}
+            {Object.keys(cameraPositions).length} Positioned • {lines.length}{" "}
+            Lines
+          </div>
+          <div className="flex gap-2">
+            <button
+              onClick={clearSelection}
+              className="bg-gray-600 text-white px-3 py-1 rounded text-sm hover:bg-gray-700 transition-colors"
+              disabled={selectedCameras.length === 0}
+            >
+              Clear Selection
+            </button>
+            <button
+              onClick={clearLines}
+              className="bg-red-600 text-white px-3 py-1 rounded text-sm hover:bg-red-700 transition-colors"
+              disabled={lines.length === 0}
+            >
+              Clear Lines
+            </button>
+          </div>
         </div>
       </div>
 
       {/* Image Display */}
       <div className="flex-1 w-full bg-black flex items-center justify-center p-4">
         {patrol.floor_image ? (
-          <div className="relative w-full h-full">
+          <div className="relative h-full" onClick={clearSelection}>
             <img
               src={`http://localhost:5000${patrol.floor_image}`}
               alt={`${patrol.name} floor plan`}
@@ -138,7 +217,17 @@ function PatrolEdit() {
                   }}
                 >
                   <div className="relative">
-                    <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center shadow-lg border-2 border-white">
+                    <div
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleCameraClick(camera.id);
+                      }}
+                      className={`w-8 h-8 rounded-full flex items-center justify-center shadow-lg border-2 cursor-pointer transition-all ${
+                        selectedCameras.includes(camera.id)
+                          ? "bg-yellow-500 border-yellow-300 scale-110"
+                          : "bg-blue-500 border-white hover:bg-blue-600 hover:scale-105"
+                      }`}
+                    >
                       {camera.camera_type === "360" ? (
                         <span className="text-white text-xs font-bold">
                           360
@@ -155,6 +244,30 @@ function PatrolEdit() {
                 </div>
               );
             })}
+
+            {/* Lines between cameras */}
+            {lines.length > 0 && (
+              <svg className="absolute inset-0 w-full h-full pointer-events-none">
+                {lines.map((line) => {
+                  const fromPos = line.fromPosition;
+                  const toPos = line.toPosition;
+
+                  return (
+                    <line
+                      key={line.id}
+                      x1={`${fromPos.x}%`}
+                      y1={`${fromPos.y}%`}
+                      x2={`${toPos.x}%`}
+                      y2={`${toPos.y}%`}
+                      stroke="#3b82f6"
+                      strokeWidth="2"
+                      strokeDasharray="5,5"
+                      className="animate-pulse"
+                    />
+                  );
+                })}
+              </svg>
+            )}
 
             {/* Loading overlay for cameras */}
             {camerasLoading && (
