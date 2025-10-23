@@ -54,9 +54,26 @@ function PatrolEdit() {
       }
     };
 
+    const fetchLines = async () => {
+      try {
+        const response = await axios.get(`/api/patrol-lines/patrol/${id}`);
+        if (response.data.success && response.data.data.lines) {
+          setLines(response.data.data.lines);
+          console.log("Loaded existing lines:", response.data.data.lines);
+        }
+      } catch (err) {
+        console.log(
+          "No existing lines found or error loading lines:",
+          err.message
+        );
+        // This is expected if no lines exist yet
+      }
+    };
+
     if (id) {
       fetchPatrol();
       fetchCameras();
+      fetchLines();
     }
   }, [id]);
 
@@ -132,13 +149,27 @@ function PatrolEdit() {
     console.log(`Removed line: ${lineId}`);
   };
 
-  const handleSave = () => {
-    console.log("Saving lines data:", lines);
-    console.log("Lines to save:", JSON.stringify(lines, null, 2));
+  const handleSave = async () => {
+    try {
+      console.log("Saving lines data:", lines);
+      console.log("Lines to save:", JSON.stringify(lines, null, 2));
 
-    // Here you can add API call to save lines to backend
-    // For now, just log the data
-    alert(`Saved ${lines.length} line(s) successfully!`);
+      const response = await axios.post(`/api/patrol-lines/patrol/${id}`, {
+        lines: lines,
+      });
+
+      if (response.data.success) {
+        console.log("Lines saved successfully:", response.data);
+        alert(`Saved ${lines.length} line(s) successfully!`);
+      } else {
+        throw new Error(response.data.error || "Failed to save lines");
+      }
+    } catch (error) {
+      console.error("Error saving lines:", error);
+      alert(
+        "Error saving lines: " + (error.response?.data?.error || error.message)
+      );
+    }
   };
 
   // Function to remove duplicate lines (exact duplicates only)
