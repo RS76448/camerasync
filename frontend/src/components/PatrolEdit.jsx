@@ -99,8 +99,7 @@ function PatrolEdit() {
           id: `${prev[0]}-${cameraId}`,
           from: prev[0],
           to: cameraId,
-          fromPosition: cameraPositions[prev[0]],
-          toPosition: cameraPositions[cameraId],
+          // Don't store static positions - use current camera positions dynamically
         };
 
         // Check if this exact line already exists to prevent duplicates
@@ -156,8 +155,15 @@ function PatrolEdit() {
   const handleSave = async () => {
     setEditMode(!editMode);
     try {
+      // Save lines without position data - positions will be calculated dynamically
+      const linesToSave = lines.map((line) => ({
+        id: line.id,
+        from: line.from,
+        to: line.to,
+      }));
+
       const response = await axios.post(`/api/patrol-lines/patrol/${id}`, {
-        lines: lines,
+        lines: linesToSave,
       });
 
       if (response.data.success) {
@@ -272,7 +278,7 @@ function PatrolEdit() {
             <img
               src={`http://localhost:5000${patrol.floor_image}`}
               alt={`${patrol.name} floor plan`}
-              className="w-full h-full "
+              className="w-full h-full max-h-[80vh]"
               draggable={false}
             />
 
@@ -280,6 +286,10 @@ function PatrolEdit() {
             {cameras.map((camera) => {
               const position = cameraPositions[camera.id];
               if (!position) return null;
+
+              // Check if this camera is the starting point of the first line
+              const isFirstLineStart =
+                lines.length > 0 && lines[0].from === camera.id;
 
               return (
                 <div
@@ -312,6 +322,13 @@ function PatrolEdit() {
                         <span className="text-white text-xs">📹</span>
                       )}
                     </div>
+
+                    {/* Flag icon for first line starting camera */}
+                    {isFirstLineStart && (
+                      <div className="absolute -top-2 -right-2 w-6 h-4  rounded-sm flex items-center justify-center shadow-lg">
+                        <span className="text-white text-4xl">🏁</span>
+                      </div>
+                    )}
                   </div>
 
                   <div className="absolute top-10 left-1/2 transform -translate-x-1/2 bg-black bg-opacity-75 text-white text-xs px-2 py-1 rounded whitespace-nowrap">
@@ -338,9 +355,13 @@ function PatrolEdit() {
                   </marker>
                 </defs>
 
-                {lines.map((line) => {
-                  const fromPos = line.fromPosition;
-                  const toPos = line.toPosition;
+                {lines.map((line, index) => {
+                  // Get current camera positions dynamically
+                  const fromPos = cameraPositions[line.from];
+                  const toPos = cameraPositions[line.to];
+
+                  // Skip if either camera position is not available
+                  if (!fromPos || !toPos) return null;
 
                   // Calculate midpoint for the remove button
                   const midX =
@@ -349,7 +370,7 @@ function PatrolEdit() {
                     (parseFloat(fromPos.y) + parseFloat(toPos.y)) / 2;
 
                   return (
-                    <g key={line.id} className="line-group">
+                    <g key={index} className="line-group">
                       <line
                         x1={`${fromPos.x}%`}
                         y1={`${fromPos.y}%`}
@@ -363,16 +384,21 @@ function PatrolEdit() {
                       />
 
                       {/* Remove button at midpoint - only show in edit mode */}
-                      {editMode && (
-                        <g className="line-remove-button opacity-30 hover:opacity-100 transition-opacity duration-200 pointer-events-auto">
+                      {editMode ? (
+                        <g
+                          className="line-remove-button pointer-events-auto"
+                          style={{ opacity: 0.8 }}
+                          onMouseEnter={(e) => (e.target.style.opacity = 1)}
+                          onMouseLeave={(e) => (e.target.style.opacity = 0.8)}
+                        >
                           <circle
                             cx={`${midX}%`}
                             cy={`${midY}%`}
-                            r="12"
+                            r="16"
                             fill="#ef4444"
                             stroke="#ffffff"
-                            strokeWidth="2"
-                            className="cursor-pointer hover:fill-red-600 transition-colors"
+                            strokeWidth="3"
+                            className="cursor-pointer"
                             onClick={() => removeLine(line.id)}
                           />
                           <text
@@ -381,11 +407,40 @@ function PatrolEdit() {
                             textAnchor="middle"
                             dominantBaseline="middle"
                             fill="white"
-                            fontSize="12"
+                            fontSize="16"
                             fontWeight="bold"
                             className="pointer-events-none"
                           >
                             ×
+                          </text>
+                        </g>
+                      ) : (
+                        <g
+                          className="line-remove-button pointer-events-auto"
+                          style={{ opacity: 0.8 }}
+                          onMouseEnter={(e) => (e.target.style.opacity = 1)}
+                          onMouseLeave={(e) => (e.target.style.opacity = 0.8)}
+                        >
+                          <circle
+                            cx={`${midX}%`}
+                            cy={`${midY}%`}
+                            r="16"
+                            fill="#3b82f6"
+                            stroke="#ffffff"
+                            strokeWidth="3"
+                            className="cursor-pointer"
+                          />
+                          <text
+                            x={`${midX}%`}
+                            y={`${midY}%`}
+                            textAnchor="middle"
+                            dominantBaseline="middle"
+                            fill="white"
+                            fontSize="16"
+                            fontWeight="bold"
+                            className="pointer-events-none"
+                          >
+                            {index + 1}
                           </text>
                         </g>
                       )}
