@@ -14,6 +14,7 @@ function PatrolEdit() {
   const [cameraPositions, setCameraPositions] = useState({});
   const [selectedCameras, setSelectedCameras] = useState([]);
   const [lines, setLines] = useState([]);
+  const [editMode, setEditMode] = useState(false);
 
   useEffect(() => {
     const fetchPatrol = async () => {
@@ -82,6 +83,9 @@ function PatrolEdit() {
   };
 
   const handleCameraClick = (cameraId) => {
+    // Only allow camera selection in edit mode
+    if (!editMode) return;
+
     setSelectedCameras((prev) => {
       if (prev.includes(cameraId)) {
         // If camera is already selected, deselect it
@@ -150,17 +154,14 @@ function PatrolEdit() {
   };
 
   const handleSave = async () => {
+    setEditMode(!editMode);
     try {
-      console.log("Saving lines data:", lines);
-      console.log("Lines to save:", JSON.stringify(lines, null, 2));
-
       const response = await axios.post(`/api/patrol-lines/patrol/${id}`, {
         lines: lines,
       });
 
       if (response.data.success) {
-        console.log("Lines saved successfully:", response.data);
-        alert(`Saved ${lines.length} line(s) successfully!`);
+        alert(`Saved successfully!`);
       } else {
         throw new Error(response.data.error || "Failed to save lines");
       }
@@ -237,11 +238,29 @@ function PatrolEdit() {
         <div className="flex items-center gap-4">
           <div className="flex gap-2">
             <button
-              onClick={handleSave}
-              className="bg-green-600 text-white px-4 py-2 rounded text-sm hover:bg-green-700 transition-colors font-semibold"
+              onClick={() => {
+                setEditMode(!editMode);
+                if (editMode) {
+                  // Clear selection when exiting edit mode
+                  setSelectedCameras([]);
+                }
+              }}
+              className={`px-4 py-2 rounded text-sm transition-colors font-semibold ${
+                editMode
+                  ? "bg-blue-600 text-white hover:bg-blue-700"
+                  : "bg-gray-600 text-white hover:bg-gray-700"
+              }`}
             >
-              Save
+              {editMode ? "Exit Edit" : "Edit"}
             </button>
+            {editMode && (
+              <button
+                onClick={handleSave}
+                className="bg-green-600 text-white px-4 py-2 rounded text-sm hover:bg-green-700 transition-colors font-semibold"
+              >
+                Save
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -277,10 +296,12 @@ function PatrolEdit() {
                         e.stopPropagation();
                         handleCameraClick(camera.id);
                       }}
-                      className={`w-8 h-8 rounded-full flex items-center justify-center shadow-lg border-2 cursor-pointer transition-all ${
-                        selectedCameras.includes(camera.id)
-                          ? "bg-yellow-500 border-yellow-300 scale-110"
-                          : "bg-blue-500 border-white hover:bg-blue-600 hover:scale-105"
+                      className={`w-8 h-8 rounded-full flex items-center justify-center shadow-lg border-2 transition-all ${
+                        !editMode
+                          ? "bg-gray-500 border-gray-400 cursor-default"
+                          : selectedCameras.includes(camera.id)
+                          ? "bg-yellow-500 border-yellow-300 scale-110 cursor-pointer"
+                          : "bg-blue-500 border-white hover:bg-blue-600 hover:scale-105 cursor-pointer"
                       }`}
                     >
                       {camera.camera_type === "360" ? (
@@ -303,6 +324,20 @@ function PatrolEdit() {
             {/* Lines between cameras */}
             {lines.length > 0 && (
               <svg className="absolute inset-0 w-full h-full pointer-events-none">
+                {/* Define arrow marker */}
+                <defs>
+                  <marker
+                    id="arrowhead"
+                    markerWidth="10"
+                    markerHeight="7"
+                    refX="9"
+                    refY="3.5"
+                    orient="auto"
+                  >
+                    <polygon points="0 0, 10 3.5, 0 7" fill="#3b82f6" />
+                  </marker>
+                </defs>
+
                 {lines.map((line) => {
                   const fromPos = line.fromPosition;
                   const toPos = line.toPosition;
@@ -323,34 +358,37 @@ function PatrolEdit() {
                         stroke="#3b82f6"
                         strokeWidth="2"
                         strokeDasharray="5,5"
+                        markerEnd="url(#arrowhead)"
                         className="animate-pulse pointer-events-none"
                       />
 
-                      {/* Remove button at midpoint */}
-                      <g className="line-remove-button opacity-30 hover:opacity-100 transition-opacity duration-200 pointer-events-auto">
-                        <circle
-                          cx={`${midX}%`}
-                          cy={`${midY}%`}
-                          r="12"
-                          fill="#ef4444"
-                          stroke="#ffffff"
-                          strokeWidth="2"
-                          className="cursor-pointer hover:fill-red-600 transition-colors"
-                          onClick={() => removeLine(line.id)}
-                        />
-                        <text
-                          x={`${midX}%`}
-                          y={`${midY}%`}
-                          textAnchor="middle"
-                          dominantBaseline="middle"
-                          fill="white"
-                          fontSize="12"
-                          fontWeight="bold"
-                          className="pointer-events-none"
-                        >
-                          ×
-                        </text>
-                      </g>
+                      {/* Remove button at midpoint - only show in edit mode */}
+                      {editMode && (
+                        <g className="line-remove-button opacity-30 hover:opacity-100 transition-opacity duration-200 pointer-events-auto">
+                          <circle
+                            cx={`${midX}%`}
+                            cy={`${midY}%`}
+                            r="12"
+                            fill="#ef4444"
+                            stroke="#ffffff"
+                            strokeWidth="2"
+                            className="cursor-pointer hover:fill-red-600 transition-colors"
+                            onClick={() => removeLine(line.id)}
+                          />
+                          <text
+                            x={`${midX}%`}
+                            y={`${midY}%`}
+                            textAnchor="middle"
+                            dominantBaseline="middle"
+                            fill="white"
+                            fontSize="12"
+                            fontWeight="bold"
+                            className="pointer-events-none"
+                          >
+                            ×
+                          </text>
+                        </g>
+                      )}
                     </g>
                   );
                 })}
