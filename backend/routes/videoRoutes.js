@@ -142,19 +142,28 @@ router.get("/:filename", (req, res) => {
 
     res.sendFile(videoPath, (err) => {
       if (err) {
-        console.error("Error serving video:", err);
-        res.status(404).json({
-          success: false,
-          error: "Video file not found",
-        });
+        // Only log non-abort errors (abort errors are normal when video players stop)
+        if (err.code !== "ECONNABORTED" && err.code !== "EPIPE") {
+          console.error("Error serving video:", err);
+        }
+        // Only send error response if headers haven't been sent yet
+        if (!res.headersSent) {
+          res.status(404).json({
+            success: false,
+            error: "Video file not found",
+          });
+        }
       }
     });
   } catch (error) {
     console.error("Error serving video:", error);
-    res.status(500).json({
-      success: false,
-      error: error.message,
-    });
+    // Only send error response if headers haven't been sent yet
+    if (!res.headersSent) {
+      res.status(500).json({
+        success: false,
+        error: error.message,
+      });
+    }
   }
 });
 
