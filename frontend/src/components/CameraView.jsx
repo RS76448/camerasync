@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import { FiCopy, FiEye, FiEyeOff } from "react-icons/fi";
@@ -28,6 +28,32 @@ function CameraView() {
   const [showPassword, setShowPassword] = useState(false);
   const [editMode, setEditMode] = useState(false);
 
+  const fetchCameras = useCallback(async () => {
+    try {
+      setCamerasLoading(true);
+      const response = await axios.get(`/api/cameras/patrol/${id}`);
+      const camerasData = response.data.data;
+      setCameras(camerasData);
+
+      // Load existing positions
+      const positions = {};
+      camerasData.forEach((camera) => {
+        if (camera.position_x !== null && camera.position_y !== null) {
+          positions[camera.id] = {
+            x: camera.position_x,
+            y: camera.position_y,
+          };
+        }
+      });
+      setCameraPositions(positions);
+    } catch (err) {
+      console.error("Error fetching cameras:", err);
+      setCameras([]);
+    } finally {
+      setCamerasLoading(false);
+    }
+  }, [id]);
+
   useEffect(() => {
     const fetchPatrol = async () => {
       try {
@@ -41,37 +67,11 @@ function CameraView() {
       }
     };
 
-    const fetchCameras = async () => {
-      try {
-        setCamerasLoading(true);
-        const response = await axios.get(`/api/cameras/patrol/${id}`);
-        const camerasData = response.data.data;
-        setCameras(camerasData);
-
-        // Load existing positions
-        const positions = {};
-        camerasData.forEach((camera) => {
-          if (camera.position_x !== null && camera.position_y !== null) {
-            positions[camera.id] = {
-              x: camera.position_x,
-              y: camera.position_y,
-            };
-          }
-        });
-        setCameraPositions(positions);
-      } catch (err) {
-        console.error("Error fetching cameras:", err);
-        setCameras([]);
-      } finally {
-        setCamerasLoading(false);
-      }
-    };
-
     if (id) {
       fetchPatrol();
       fetchCameras();
     }
-  }, [id]);
+  }, [id, fetchCameras]);
 
   const handleBack = () => {
     navigate(-1);
@@ -199,7 +199,8 @@ function CameraView() {
         delete newPositions[cameraId];
         setCameraPositions(newPositions);
 
-        console.log("Camera removed from image");
+        // Refresh cameras list
+        fetchCameras();
       } catch (error) {
         console.error("Error removing camera:", error);
         alert(
@@ -214,6 +215,27 @@ function CameraView() {
     e.preventDefault();
     if (window.confirm("Remove this camera from the image?")) {
       handleRemoveCamera(cameraId);
+    }
+  };
+
+  const handleDeleteCamera = async (cameraId) => {
+    if (
+      window.confirm("Are you sure you want to delete this camera permanently?")
+    ) {
+      try {
+        await axios.delete(`/api/cameras/${cameraId}`);
+        console.log("Camera deleted successfully");
+        alert("Camera deleted successfully!");
+
+        // Refresh cameras list
+        fetchCameras();
+      } catch (error) {
+        console.error("Error deleting camera:", error);
+        alert(
+          "Error deleting camera: " +
+            (error.response?.data?.error || error.message)
+        );
+      }
     }
   };
 
@@ -382,14 +404,20 @@ function CameraView() {
         <h2 className="text-white text-lg font-semibold">{patrol.name}</h2>
         <div className="flex items-center gap-4">
           <button
-            onClick={() => setEditMode(!editMode)}
+            onClick={() => {
+              setEditMode(!editMode);
+              if (editMode) {
+                fetchCameras();
+              }
+              console.log("editMode", editMode);
+            }}
             className={`px-4 py-2 rounded text-sm transition-colors font-semibold ${
               editMode
                 ? "bg-blue-600 text-white hover:bg-blue-700"
                 : "bg-gray-600 text-white hover:bg-gray-700"
             }`}
           >
-            {editMode ? "Exit Edit" : "Edit Locations"}
+            {editMode ? "Exit Edit" : "Edit"}
           </button>
         </div>
       </div>
@@ -429,38 +457,59 @@ function CameraView() {
                   </div>
                 ) : cameras.length > 0 ? (
                   <div className="p-3 space-y-2">
-                    {cameras.map((camera) => (
-                      <div
-                        key={camera.id}
-                        draggable={editMode}
-                        onDragStart={(e) => handleDragStart(e, camera)}
-                        onDragEnd={handleDragEnd}
-                        className={`flex items-center gap-3 p-2 bg-[#3a3a3a] rounded-lg hover:bg-[#4a4a4a] transition-colors ${
-                          editMode ? "cursor-move" : "cursor-default"
-                        }`}
-                      >
-                        <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center">
-                          {camera.camera_type === "360" ? (
-                            <span className="text-white text-xs font-bold">
-                              360
-                            </span>
-                          ) : (
-                            <span className="text-white text-xs">📹</span>
-                          )}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                          <div className="text-white text-sm font-medium truncate">
-                            {camera.name}
+                    {cameras.map((camera) => {
+                      if (
+                        camera.position_x === null ||
+                        camera.position_y === null
+                      ) {
+                        return (
+                          <div
+                            key={camera.id}
+                            draggable={editMode}
+                            onDragStart={(e) => handleDragStart(e, camera)}
+                            onDragEnd={handleDragEnd}
+                            className={`flex items-center gap-3 p-2 bg-[#3a3a3a] rounded-lg hover:bg-[#4a4a4a] transition-colors group ${
+                              editMode ? "cursor-move" : "cursor-default"
+                            }`}
+                          >
+                            <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center">
+                              {camera.camera_type === "360" ? (
+                                <span className="text-white text-xs font-bold">
+                                  360
+                                </span>
+                              ) : (
+                                <span className="text-white text-xs">📹</span>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="text-white text-sm font-medium truncate">
+                                {camera.name}
+                              </div>
+                              {/* <div className="text-gray-400 text-xs truncate">
+                                 {camera.ip}:{camera.port}
+                               </div> */}
+                            </div>
+                            {/* {camera.live_stream && (
+                               <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                             )} */}
+
+                            {/* Delete Button */}
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleDeleteCamera(camera.id);
+                              }}
+                              className="w-6 h-6 bg-red-500 text-white rounded-full flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"
+                              title="Delete camera"
+                            >
+                              ×
+                            </button>
                           </div>
-                          <div className="text-gray-400 text-xs truncate">
-                            {camera.ip}:{camera.port}
-                          </div>
-                        </div>
-                        {camera.live_stream && (
-                          <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                        )}
-                      </div>
-                    ))}
+                        );
+                      } else {
+                        return null;
+                      }
+                    })}
                   </div>
                 ) : (
                   <div className="flex items-center justify-center h-48">
@@ -537,7 +586,9 @@ function CameraView() {
                       {/* Remove Button - only show in edit mode */}
                       {editMode && (
                         <button
-                          onClick={() => handleRemoveCamera(camera.id)}
+                          onClick={() => {
+                            handleRemoveCamera(camera.id);
+                          }}
                           className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"
                           title="Remove camera from image"
                         >
