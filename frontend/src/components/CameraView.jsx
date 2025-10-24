@@ -26,6 +26,7 @@ function CameraView() {
     liveStream: false,
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [editMode, setEditMode] = useState(false);
 
   useEffect(() => {
     const fetchPatrol = async () => {
@@ -89,12 +90,20 @@ function CameraView() {
   };
 
   const handleDragStart = (e, camera) => {
+    if (!editMode) {
+      e.preventDefault();
+      return;
+    }
     setDraggedCamera(camera);
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/html", e.target.outerHTML);
   };
 
   const handleDragOver = (e) => {
+    if (!editMode) {
+      e.preventDefault();
+      return;
+    }
     e.preventDefault();
 
     const rect = e.currentTarget.getBoundingClientRect();
@@ -122,7 +131,7 @@ function CameraView() {
   const handleDrop = async (e) => {
     e.preventDefault();
 
-    if (!draggedCamera) return;
+    if (!draggedCamera || !editMode) return;
 
     const rect = e.currentTarget.getBoundingClientRect();
     const x = e.clientX - rect.left;
@@ -209,6 +218,10 @@ function CameraView() {
   };
 
   const handleCameraDragStart = (e, camera) => {
+    if (!editMode) {
+      e.preventDefault();
+      return;
+    }
     setDraggedCamera(camera);
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/html", e.target.outerHTML);
@@ -365,8 +378,20 @@ function CameraView() {
   return (
     <div className="w-full h-screen bg-[#2a2a2a] flex flex-col">
       {/* Full Screen Header */}
-      <div className="w-full bg-[#3a3a3a] px-6 py-4 border-b border-gray-600">
+      <div className="w-full bg-[#3a3a3a] px-6 py-4 border-b border-gray-600 flex items-center justify-between">
         <h2 className="text-white text-lg font-semibold">{patrol.name}</h2>
+        <div className="flex items-center gap-4">
+          <button
+            onClick={() => setEditMode(!editMode)}
+            className={`px-4 py-2 rounded text-sm transition-colors font-semibold ${
+              editMode
+                ? "bg-blue-600 text-white hover:bg-blue-700"
+                : "bg-gray-600 text-white hover:bg-gray-700"
+            }`}
+          >
+            {editMode ? "Exit Edit" : "Edit Locations"}
+          </button>
+        </div>
       </div>
 
       {/* Main Content Area */}
@@ -375,6 +400,13 @@ function CameraView() {
         <div className="w-80 bg-[#3a3a3a] border-r border-gray-600 flex flex-col">
           {/* New Camera Section */}
           <div className="p-6">
+            {editMode && (
+              <div className="mb-4 p-3 bg-blue-600 bg-opacity-20 border border-blue-500 rounded-lg">
+                <div className="text-blue-400 text-sm font-medium">
+                  Edit Mode Active
+                </div>
+              </div>
+            )}
             <div className="bg-[#4a4a4a] rounded-lg overflow-hidden">
               {/* Header */}
               <div
@@ -400,10 +432,12 @@ function CameraView() {
                     {cameras.map((camera) => (
                       <div
                         key={camera.id}
-                        draggable
+                        draggable={editMode}
                         onDragStart={(e) => handleDragStart(e, camera)}
                         onDragEnd={handleDragEnd}
-                        className="flex items-center gap-3 p-2 bg-[#3a3a3a] rounded-lg hover:bg-[#4a4a4a] transition-colors cursor-move"
+                        className={`flex items-center gap-3 p-2 bg-[#3a3a3a] rounded-lg hover:bg-[#4a4a4a] transition-colors ${
+                          editMode ? "cursor-move" : "cursor-default"
+                        }`}
                       >
                         <div className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center">
                           {camera.camera_type === "360" ? (
@@ -445,9 +479,9 @@ function CameraView() {
           {patrol.floor_image ? (
             <div
               className="relative w-full h-full"
-              onDragOver={handleDragOver}
-              onDrop={handleDrop}
-              onDragLeave={handleDragLeave}
+              onDragOver={editMode ? handleDragOver : undefined}
+              onDrop={editMode ? handleDrop : undefined}
+              onDragLeave={editMode ? handleDragLeave : undefined}
             >
               <img
                 src={`http://localhost:5000${patrol.floor_image}`}
@@ -472,12 +506,24 @@ function CameraView() {
                   >
                     <div className="relative">
                       <div
-                        draggable
+                        draggable={editMode}
                         onDragStart={(e) => handleCameraDragStart(e, camera)}
                         onDragEnd={handleCameraDragEnd}
-                        className="w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center shadow-lg border-2 border-white hover:bg-blue-600 hover:scale-110 transition-all cursor-move"
-                        onContextMenu={(e) => handleContextMenu(e, camera.id)}
-                        title="Drag to move camera position"
+                        className={`w-8 h-8 rounded-full bg-blue-500 flex items-center justify-center shadow-lg border-2 border-white transition-all ${
+                          editMode
+                            ? "hover:bg-blue-600 hover:scale-110 cursor-move"
+                            : "cursor-default"
+                        }`}
+                        onContextMenu={
+                          editMode
+                            ? (e) => handleContextMenu(e, camera.id)
+                            : undefined
+                        }
+                        title={
+                          editMode
+                            ? "Drag to move camera position"
+                            : "Camera position"
+                        }
                       >
                         {camera.camera_type === "360" ? (
                           <span className="text-white text-xs font-bold">
@@ -488,14 +534,16 @@ function CameraView() {
                         )}
                       </div>
 
-                      {/* Remove Button */}
-                      <button
-                        onClick={() => handleRemoveCamera(camera.id)}
-                        className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"
-                        title="Remove camera from image"
-                      >
-                        ×
-                      </button>
+                      {/* Remove Button - only show in edit mode */}
+                      {editMode && (
+                        <button
+                          onClick={() => handleRemoveCamera(camera.id)}
+                          className="absolute -top-2 -right-2 w-5 h-5 bg-red-500 text-white rounded-full flex items-center justify-center text-xs opacity-0 group-hover:opacity-100 transition-opacity hover:bg-red-600"
+                          title="Remove camera from image"
+                        >
+                          ×
+                        </button>
+                      )}
                     </div>
 
                     <div className="absolute top-10 left-1/2 transform -translate-x-1/2 bg-black bg-opacity-75 text-white text-xs px-2 py-1 rounded whitespace-nowrap">
