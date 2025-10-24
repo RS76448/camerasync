@@ -14,7 +14,7 @@ CREATE TABLE cameras (
     external_link TEXT,
     account VARCHAR(255),
     password VARCHAR(255),
-    camera_type ENUM('360', 'normal') NOT NULL DEFAULT 'normal',
+    camera_type ENUM('360', 'normal', 'video') NOT NULL DEFAULT 'normal',
     live_stream BOOLEAN DEFAULT FALSE,
     position_x DECIMAL(5,2) DEFAULT NULL,
     position_y DECIMAL(5,2) DEFAULT NULL,

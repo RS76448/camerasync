@@ -224,8 +224,6 @@ function CameraView() {
     ) {
       try {
         await axios.delete(`/api/cameras/${cameraId}`);
-        console.log("Camera deleted successfully");
-        alert("Camera deleted successfully!");
 
         // Refresh cameras list
         fetchCameras();
