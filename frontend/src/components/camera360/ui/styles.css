@@ -1,0 +1,635 @@
+/* YouTube-style hover-based visibility animations */
+.camera-info-overlay.hidden,
+.cam360-controls.hidden,
+.cam360-quad-zoom-overlay.hidden,
+.recording-overlay.hidden {
+  opacity: 0;
+  transform: translateY(10px);
+  pointer-events: none;
+}
+
+.camera-info-overlay.visible,
+.cam360-controls.visible,
+.cam360-quad-zoom-overlay.visible,
+.recording-overlay.visible {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+/* Smooth transitions for all hover elements */
+.camera-info-overlay,
+.cam360-controls,
+.cam360-quad-zoom-overlay,
+.recording-overlay {
+  transition: all 0.3s ease;
+}
+
+/* Control Panel Container - Ensure proper containment */
+.cam360-controls {
+  box-sizing: border-box;
+  overflow: hidden;
+  contain: layout;
+}
+
+.cam360-controls * {
+  box-sizing: border-box;
+}
+
+/* Standard Control Button Styles */
+.control-btn {
+  user-select: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+}
+
+.control-btn:focus {
+  outline: 2px solid rgba(255,255,255,0.3);
+  outline-offset: 2px;
+}
+
+.primary-btn {
+  background: rgba(255,255,255,0.9) !important;
+  color: #000 !important;
+}
+
+.secondary-btn {
+  background: rgba(255,255,255,0.1) !important;
+  color: white !important;
+}
+
+.mode-btn {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.preset-select {
+  appearance: none;
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6,9 12,15 18,9'%3e%3c/polyline%3e%3c/svg%3e");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 12px;
+  padding-right: 28px !important;
+}
+
+/* Enhanced root styling with full height - maintain layout */
+.cam360-root { 
+  position: relative; 
+  display: flex; 
+  flex-direction: column;
+  gap: 0; 
+  width: 100%; 
+  height: 80vh; /* Use viewport height for full screen */
+  background: #000;
+  border-radius: 12px;
+  overflow: hidden; /* Prevent overflow */
+  box-shadow: 0 4px 20px rgba(0,0,0,0.3), 0 1px 3px rgba(0,0,0,0.2);
+  border: 1px solid rgba(255,255,255,0.08);
+  margin: 0;
+  padding: 0;
+}
+
+/* Improved stage styling with full height - maintain layout */
+.cam360-stage { 
+  position: relative; 
+  overflow: hidden; 
+  border-radius: 12px; 
+  background: #000; 
+  height: 100%; /* Take full height of parent */
+  width: 100%; /* Take full width of parent */
+  display: flex; 
+  flex-direction: column;
+  align-items: stretch; 
+  justify-content: stretch; 
+  box-shadow: inset 0 2px 8px rgba(0,0,0,0.3);
+  margin: 0;
+  padding: 0;
+  flex: 1 1 auto; /* Take remaining space */
+}
+
+/* Enhanced canvas rendering with full height - maintain layout */
+.cam360-canvas { 
+  width: 100% !important; 
+  height: 100% !important; 
+  display: block; 
+  image-rendering: high-quality;
+  image-rendering: -webkit-optimize-contrast; 
+  image-rendering: crisp-edges; 
+  border-radius: 8px;
+  transition: transform 0.2s ease;
+  flex: 1 1 auto; /* Take remaining space */
+  object-fit: cover !important;
+  overflow: hidden; /* Prevent any overflow */
+  transform: scaleX(-1) !important;
+
+}
+
+.cam360-video-hidden { 
+  position: absolute; 
+  width: 0; 
+  height: 0; 
+  opacity: 0; 
+  pointer-events: none; 
+}
+
+/* Modern controls styling */
+.cam360-controls { 
+  display: flex; 
+  align-items: center; 
+  gap: 12px; 
+  flex-wrap: wrap; 
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(12px);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 16px;
+  padding: 12px 20px;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.4);
+}
+
+.cam360-controls button, .cam360-controls select { 
+  padding: 10px 14px; 
+  border-radius: 8px; 
+  border: 1px solid rgba(255,255,255,0.2); 
+  background: rgba(255,255,255,0.1); 
+  color: white;
+  cursor: pointer; 
+  font-weight: 600;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+.cam360-controls button:hover { 
+  background: rgba(255,255,255,0.2); 
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+}
+.cam360-speed { display:flex; align-items:center; gap:6px; }
+.cam360-presets { display:flex; gap:6px; }
+.cam360-timeline { display:flex; align-items:center; gap:10px; }
+.cam360-timeline input[type="range"] { flex: 1; }
+.cam360-time { font: 12px/1.2 ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace; opacity: 0.8; }
+.cam360-error { color: #b00020; background: #ffe9ec; padding: 6px 8px; border-radius: 8px; }
+.cam360-quad { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; gap: 8px; height: 100vh; padding: 0; margin: 0; }
+.cam360-quad-cell { position: relative; background: #000; border-radius: 12px; overflow: hidden; display: flex; align-items: center; justify-content: center; padding: 0; margin: 0; }
+.cam360-quad-cell .cam360-canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+ 
+/* Enhanced styles for canvas-based quad-grid layout */
+.cam360-quad-grid {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  width: 100%;
+  height: 100%;
+  gap: 4px;
+  background: #000;
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: 4px;
+  align-items: stretch;
+  justify-content: center;
+  border-radius: 12px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3), 0 1px 3px rgba(0,0,0,0.2);
+  border: 1px solid rgba(255,255,255,0.08);
+  margin: 0;
+}
+ 
+.cam360-quad-item {
+  position: relative;
+  background: #000;
+  cursor: pointer;
+  overflow: hidden;
+  border-radius: 8px;
+  min-height: 0;
+  min-width: 0;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  border: 1px solid rgba(255,255,255,0.15);
+  transition: all 0.3s ease;
+  flex: 1 1 auto;
+  width: 25%;
+  height: 100%;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3), 0 1px 2px rgba(0,0,0,0.2);
+  margin: 0;
+}
+ 
+.cam360-quad-item:hover {
+  border-color: rgba(34,197,94,0.6);
+  transform: scale(1.02);
+  box-shadow: 0 4px 16px rgba(34,197,94,0.3);
+}
+ 
+.cam360-quad-item .cam360-canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: contain;
+  image-rendering: high-quality;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  image-rendering: auto;
+  image-rendering: smooth;
+  transform: translateZ(0); /* Force hardware acceleration */
+  will-change: transform;
+  border-radius: 8px;
+  transition: transform 0.2s ease;
+}
+.cam360-quad-label { 
+  position: absolute; 
+  left: 12px; 
+  bottom: 12px; 
+  padding: 6px 12px; 
+  font-size: 13px; 
+  font-weight: 600;
+  background: rgba(0,0,0,0.85); 
+  color: #fff; 
+  border-radius: 8px; 
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255,255,255,0.1);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  pointer-events: none;
+}
+.cam360-mode-toggle { display:flex; gap:8px; }
+.cam360-mode-toggle button { padding: 6px 10px; border-radius: 8px; border: 1px solid #ccc; background: #fafafa; }
+.cam360-mode-toggle .active { background: #eaeaea; }
+.cam360-minimap { box-shadow: 0 6px 16px rgba(0,0,0,0.35); border-radius: 10px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); }
+.cam360-minimap.hover { outline: 2px solid rgba(255,255,255,0.2); }
+.cam360-ptz { display:flex; align-items:center; gap:10px; }
+.cam360-ptz .ptz-pad { display:flex; flex-direction:column; align-items:center; gap:4px; }
+.cam360-ptz .lr { display:flex; gap:4px; align-items:center; }
+.cam360-ptz button { padding: 6px 10px; border-radius: 8px; border: 1px solid #ccc; background: #f6f6f6; cursor: pointer; }
+.cam360-ptz .ptz-presets { padding: 6px 10px; border-radius: 8px; border: 1px solid #ccc; background: #fff; }
+.cam360-pip { position: fixed; right: 16px; bottom: 16px; width: 280px; height: 180px; background: #000; border-radius: 10px; overflow: hidden; box-shadow: 0 10px 24px rgba(0,0,0,0.45); z-index: 10; }
+.cam360-pip .pip-header { display:flex; justify-content:space-between; align-items:center; background: rgba(255,255,255,0.1); color:#fff; padding: 4px 8px; cursor: move; }
+.cam360-pip .pip-header button { background: rgba(255,255,255,0.2); border: none; color: #fff; padding: 2px 6px; border-radius: 6px; cursor: pointer; }
+.cam360-quad-label { display:flex; gap:8px; align-items:center; }
+.cam360-quad-label .pip-pin { margin-left: 8px; padding: 2px 6px; font-size: 12px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.4); background: rgba(0,0,0,0.25); color:#fff; cursor:pointer; }
+/* Quad mode zoom indicator */
+.quad-zoom-indicator {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 6px;
+  font-size: 11px;
+  background: rgba(0,0,0,0.7);
+  color: #fff;
+  border-radius: 4px;
+  pointer-events: none;
+  opacity: 0.8;
+}
+ 
+/* Compact Quad Zoom Overlay */
+.cam360-quad-zoom-overlay {
+  position: absolute;
+  bottom: 120px;
+  left: 12px;
+  z-index: 1000;
+  pointer-events: none;
+}
+
+.zoom-controls-compact {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: rgba(0,0,0,0.85);
+  padding: 10px 14px;
+  border-radius: 12px;
+  backdrop-filter: blur(16px);
+  border: 1px solid rgba(255,255,255,0.15);
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4), 0 1px 3px rgba(0,0,0,0.2);
+  pointer-events: auto;
+  min-width: 180px;
+}
+
+.zoom-slider-container {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.zoom-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: white;
+  min-width: 40px;
+}
+
+.zoom-slider {
+  flex: 1;
+  height: 4px;
+  background: rgba(255,255,255,0.2);
+  border-radius: 2px;
+  outline: none;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.zoom-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 16px;
+  height: 16px;
+  background: #3b82f6;
+  border-radius: 50%;
+  cursor: pointer;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+  transition: all 0.2s ease;
+}
+
+.zoom-slider::-webkit-slider-thumb:hover {
+  background: #2563eb;
+  transform: scale(1.1);
+}
+
+.zoom-slider::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  background: #3b82f6;
+  border-radius: 50%;
+  cursor: pointer;
+  border: none;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+}
+
+.zoom-value {
+  font-size: 11px;
+  font-weight: 600;
+  color: #a1a1aa;
+  min-width: 35px;
+  text-align: right;
+}
+
+.reset-zoom-btn {
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 8px;
+  background: rgba(59,130,246,0.8);
+  color: white;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 14px;
+  transition: all 0.2s ease;
+  align-self: flex-end;
+  box-shadow: 0 2px 8px rgba(59,130,246,0.3);
+}
+
+.reset-zoom-btn:hover {
+  background: rgba(59,130,246,1);
+  transform: scale(1.05);
+  box-shadow: 0 4px 12px rgba(59,130,246,0.4);
+}
+
+/* Alternative positioning options for zoom controls */
+.cam360-quad-zoom-overlay.bottom-left {
+  top: auto;
+  right: auto;
+  bottom: 120px;
+  left: 12px;
+}
+
+.cam360-quad-zoom-overlay.bottom-right {
+  top: auto;
+  bottom: 120px;
+  right: 16px;
+}
+
+.cam360-quad-zoom-overlay.top-left {
+  top: 16px;
+  right: auto;
+  left: 16px;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .zoom-controls-compact {
+    min-width: 180px;
+    padding: 10px 12px;
+  }
+  
+  .zoom-label {
+    font-size: 11px;
+    min-width: 35px;
+  }
+  
+  .zoom-value {
+    font-size: 10px;
+    min-width: 30px;
+  }
+  
+  .reset-zoom-btn {
+    width: 28px;
+    height: 28px;
+    font-size: 12px;
+  }
+}
+
+/* Legacy quad zoom controls for backward compatibility */
+.cam360-quad-zoom {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+}
+
+.cam360-quad-zoom input[type="range"] {
+  cursor: pointer;
+}
+ 
+/* Enhanced canvas rendering for better image quality */
+.cam360-canvas {
+  image-rendering: high-quality;
+  image-rendering: -webkit-optimize-contrast;
+  image-rendering: crisp-edges;
+  image-rendering: auto;
+  image-rendering: smooth;
+  image-rendering: optimize-quality;
+  transform: translateZ(0); /* Force hardware acceleration */
+  will-change: transform;
+}
+ 
+/* Responsive grid layouts for different view counts */
+.cam360-quad-grid[data-cols="2"] {
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+}
+ 
+.cam360-quad-grid[data-cols="3"] {
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+}
+ 
+.cam360-quad-grid[data-cols="4"] {
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+}
+ 
+/* Smooth transitions for canvas elements */
+.cam360-quad-item {
+  will-change: transform;
+}
+ 
+.cam360-quad-item .cam360-canvas {
+  will-change: transform;
+}
+ 
+/* Better label styling with backdrop blur */
+.cam360-quad-label {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  background: rgba(0,0,0,0.8) !important;
+  border: 1px solid rgba(255,255,255,0.1);
+}
+ 
+/* Info panel enhancements */
+.cam360-quad-info {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+ 
+/* Adaptive toggle styling */
+.cam360-adaptive-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  cursor: pointer;
+}
+ 
+.cam360-adaptive-toggle input[type="checkbox"] {
+  cursor: pointer;
+}
+ 
+/* Camera type indicator styling */
+.cam360-camera-type-indicator {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+  border: 1px solid rgba(255,255,255,0.2);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+ 
+/* Enhanced quad grid layouts */
+.cam360-quad-grid-2x2 {
+  grid-template-columns: repeat(2, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+}
+
+.cam360-quad-grid-1x4 {
+  grid-template-columns: repeat(4, 1fr);
+  grid-template-rows: 1fr;
+}
+
+.cam360-quad-grid-4x1 {
+  grid-template-columns: 1fr;
+  grid-template-rows: repeat(4, 1fr);
+}
+
+/* Modern animations and effects */
+@keyframes pulse {
+  0%, 100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.7;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Live indicator animation */
+.camera-info-overlay .live-indicator {
+  animation: pulse 2s infinite;
+}
+
+/* Smooth transitions for all interactive elements */
+.cam360-controls button,
+.cam360-quad-item,
+.cam360-quad-label {
+  animation: fadeIn 0.3s ease-out;
+}
+
+/* Enhanced focus states for accessibility */
+.cam360-controls button:focus,
+.cam360-quad-item:focus {
+  outline: 2px solid rgba(34,197,94,0.8);
+  outline-offset: 2px;
+}
+
+/* Improved error styling */
+.cam360-error {
+  color: #ef4444;
+  background: rgba(239,68,68,0.1);
+  padding: 12px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(239,68,68,0.2);
+  backdrop-filter: blur(8px);
+  font-weight: 500;
+}
+
+/* Camera-specific styles to prevent scrolling while maintaining layout */
+.cam360-root {
+  position: relative; /* Use relative positioning to maintain layout */
+  width: 100%;
+  height: 80vh; /* Use viewport height */
+  overflow: hidden; /* Prevent overflow within the camera container */
+}
+
+/* Responsive adjustments for different screen sizes */
+@media (max-height: 600px) {
+  .cam360-root {
+    height: 80vh;
+  }
+  
+  .cam360-canvas {
+    height: 100% !important;
+  }
+}
+
+@media (max-height: 400px) {
+  .cam360-root {
+    height: 80vh;
+  }
+  
+  .cam360-stage {
+    height: 100%;
+  }
+  
+  .cam360-canvas {
+    height: 100% !important;
+  }
+}
+
+/* Mobile responsive adjustments */
+@media (max-width: 768px) {
+  .cam360-root {
+    height:   80vh;
+    border-radius: 8px; /* Smaller border radius on mobile */
+  }
+  
+  .cam360-stage {
+    border-radius: 8px; /* Smaller border radius on mobile */
+  }
+  
+  .cam360-canvas {
+    border-radius: 6px; /* Smaller border radius on mobile */
+  }
+}
+ 
+ 

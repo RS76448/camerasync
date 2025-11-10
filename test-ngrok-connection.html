@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ngrok Connection Test</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #1a1a1a;
+            color: #fff;
+        }
+        h1 { color: #10b981; }
+        .test-section {
+            background: #2a2a2a;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+            border: 1px solid #3a3a3a;
+        }
+        .status { padding: 10px; border-radius: 6px; margin: 10px 0; font-weight: bold; }
+        .status.success { background: rgba(16, 185, 129, 0.2); border: 1px solid #10b981; color: #10b981; }
+        .status.error { background: rgba(239, 68, 68, 0.2); border: 1px solid #ef4444; color: #ef4444; }
+        .status.pending { background: rgba(59, 130, 246, 0.2); border: 1px solid #3b82f6; color: #3b82f6; }
+        button {
+            background: #10b981;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            margin: 5px;
+            font-size: 14px;
+        }
+        button:hover { background: #059669; }
+        input { width: 100%; padding: 10px; margin: 10px 0; border-radius: 6px; border: 1px solid #3a3a3a; background: #1a1a1a; color: white; }
+        .log { background: #1a1a1a; padding: 15px; border-radius: 6px; max-height: 200px; overflow-y: auto; font-family: 'Courier New', monospace; font-size: 12px; margin-top: 10px; }
+        .log-entry { padding: 3px; border-bottom: 1px solid #2a2a2a; }
+        .log-entry.info { color: #60a5fa; }
+        .log-entry.success { color: #10b981; }
+        .log-entry.error { color: #ef4444; }
+    </style>
+</head>
+<body>
+    <h1>🔍 ngrok Connection Diagnostic</h1>
+    
+    <div class="test-section">
+        <h3>Configuration</h3>
+        <label>ngrok URL (without https://)</label>
+        <input type="text" id="ngrokUrl" placeholder="emory-unhit-proceedingly.ngrok-free.dev" value="emory-unhit-proceedingly.ngrok-free.dev">
+        <button onclick="saveConfig()">Save Config</button>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 1: HTTP API Connection</h3>
+        <button onclick="testHttpApi()">Test HTTP API</button>
+        <div id="httpStatus" class="status pending">Not tested yet</div>
+        <div id="httpLog" class="log"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 2: WebSocket Connection</h3>
+        <button onclick="testWebSocket()">Test WebSocket</button>
+        <div id="wsStatus" class="status pending">Not tested yet</div>
+        <div id="wsLog" class="log"></div>
+    </div>
+
+    <div class="test-section">
+        <h3>Test 3: Full Connection Flow</h3>
+        <button onclick="testFullFlow()">Run Full Test</button>
+        <div id="fullStatus" class="status pending">Not tested yet</div>
+        <div id="fullLog" class="log"></div>
+    </div>
+
+    <script>
+        let config = {
+            ngrokUrl: 'emory-unhit-proceedingly.ngrok-free.dev'
+        };
+
+        function saveConfig() {
+            config.ngrokUrl = document.getElementById('ngrokUrl').value.trim();
+            localStorage.setItem('ngrokUrl', config.ngrokUrl);
+            log('fullLog', `Configuration saved: ${config.ngrokUrl}`, 'success');
+        }
+
+        function log(elementId, message, type = 'info') {
+            const logDiv = document.getElementById(elementId);
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            const timestamp = new Date().toLocaleTimeString();
+            entry.textContent = `[${timestamp}] ${message}`;
+            logDiv.appendChild(entry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function setStatus(elementId, message, success) {
+            const statusDiv = document.getElementById(elementId);
+            statusDiv.className = `status ${success ? 'success' : 'error'}`;
+            statusDiv.textContent = message;
+        }
+
+        async function testHttpApi() {
+            const logId = 'httpLog';
+            document.getElementById(logId).innerHTML = '';
+            log(logId, 'Testing HTTP API connection...', 'info');
+            
+            try {
+                const url = `https://${config.ngrokUrl}/api/health`;
+                log(logId, `Connecting to: ${url}`, 'info');
+                
+                const response = await fetch(url, {
+                    method: 'GET',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'ngrok-skip-browser-warning': 'true'
+                    }
+                });
+                
+                log(logId, `Response status: ${response.status}`, response.ok ? 'success' : 'error');
+                
+                const data = await response.json();
+                log(logId, `Response data: ${JSON.stringify(data)}`, 'success');
+                
+                setStatus('httpStatus', '✅ HTTP API connection successful!', true);
+                log(logId, '✅ Test passed! Backend is accessible via ngrok.', 'success');
+                return true;
+            } catch (error) {
+                log(logId, `❌ Error: ${error.message}`, 'error');
+                setStatus('httpStatus', '❌ HTTP API connection failed!', false);
+                log(logId, 'Check: 1) Backend running, 2) ngrok tunnel active, 3) URL correct', 'error');
+                return false;
+            }
+        }
+
+        async function testWebSocket() {
+            const logId = 'wsLog';
+            document.getElementById(logId).innerHTML = '';
+            log(logId, 'Testing WebSocket connection...', 'info');
+            
+            return new Promise((resolve) => {
+                try {
+                    const url = `wss://${config.ngrokUrl}/ws/camera-sync`;
+                    log(logId, `Connecting to: ${url}`, 'info');
+                    
+                    const ws = new WebSocket(url);
+                    
+                    const timeout = setTimeout(() => {
+                        ws.close();
+                        log(logId, '❌ Connection timeout (10s)', 'error');
+                        setStatus('wsStatus', '❌ WebSocket connection timeout!', false);
+                        resolve(false);
+                    }, 10000);
+                    
+                    ws.onopen = () => {
+                        clearTimeout(timeout);
+                        log(logId, '✅ WebSocket connected!', 'success');
+                        log(logId, 'WebSocket state: OPEN', 'success');
+                        setStatus('wsStatus', '✅ WebSocket connection successful!', true);
+                    };
+                    
+                    ws.onmessage = (event) => {
+                        log(logId, `📨 Received: ${event.data}`, 'success');
+                        ws.close();
+                        resolve(true);
+                    };
+                    
+                    ws.onerror = (error) => {
+                        clearTimeout(timeout);
+                        log(logId, `❌ WebSocket error: ${error}`, 'error');
+                        log(logId, 'This is likely a CORS or connection issue', 'error');
+                        setStatus('wsStatus', '❌ WebSocket connection failed!', false);
+                        resolve(false);
+                    };
+                    
+                    ws.onclose = (event) => {
+                        clearTimeout(timeout);
+                        log(logId, `Connection closed: ${event.code} - ${event.reason}`, 'info');
+                        if (!event.wasClean) {
+                            log(logId, '❌ Connection was not closed cleanly', 'error');
+                            setStatus('wsStatus', '❌ WebSocket connection failed!', false);
+                            resolve(false);
+                        }
+                    };
+                    
+                } catch (error) {
+                    log(logId, `❌ Exception: ${error.message}`, 'error');
+                    setStatus('wsStatus', '❌ WebSocket connection failed!', false);
+                    resolve(false);
+                }
+            });
+        }
+
+        async function testFullFlow() {
+            const logId = 'fullLog';
+            document.getElementById(logId).innerHTML = '';
+            log(logId, '🚀 Starting full diagnostic...', 'info');
+            
+            // Test 1: HTTP
+            log(logId, '\n📝 Step 1: Testing HTTP API...', 'info');
+            const httpSuccess = await testHttpApi();
+            if (!httpSuccess) {
+                log(logId, '❌ HTTP test failed. Cannot proceed.', 'error');
+                setStatus('fullStatus', '❌ Diagnostic failed at HTTP test', false);
+                return;
+            }
+            log(logId, '✅ HTTP test passed!', 'success');
+            
+            // Test 2: WebSocket
+            log(logId, '\n📝 Step 2: Testing WebSocket...', 'info');
+            const wsSuccess = await testWebSocket();
+            if (!wsSuccess) {
+                log(logId, '❌ WebSocket test failed.', 'error');
+                setStatus('fullStatus', '❌ Diagnostic failed at WebSocket test', false);
+                log(logId, '\n🔍 Troubleshooting tips:', 'info');
+                log(logId, '1. Check backend CORS configuration', 'info');
+                log(logId, '2. Ensure WebSocket server is initialized', 'info');
+                log(logId, '3. Verify ngrok tunnel is stable', 'info');
+                log(logId, '4. Try restarting backend server', 'info');
+                return;
+            }
+            log(logId, '✅ WebSocket test passed!', 'success');
+            
+            // Success!
+            log(logId, '\n✅ All tests passed!', 'success');
+            log(logId, 'Your configuration is correct!', 'success');
+            setStatus('fullStatus', '✅ All diagnostic tests passed!', true);
+        }
+
+        // Load saved config
+        window.onload = () => {
+            const saved = localStorage.getItem('ngrokUrl');
+            if (saved) {
+                config.ngrokUrl = saved;
+                document.getElementById('ngrokUrl').value = saved;
+            }
+        };
+    </script>
+</body>
+</html>
+
